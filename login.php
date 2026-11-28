@@ -1,3 +1,57 @@
+<?php
+// All request handling runs before any HTML is sent, so header()
+// redirects, session_regenerate_id() and the security headers work
+// whatever output_buffering is set to.
+require_once __DIR__ . '/config/auth.php';
+
+$error = '';
+$redirect = safeRedirectTarget($_GET['redirect'] ?? 'index.php');
+
+// Check for error messages from redirects
+if (isset($_GET['error']) && $_GET['error'] === 'session_expired') {
+    $error = 'Your 2FA verification session has expired. Please log in again.';
+}
+if (isset($_GET['error']) && $_GET['error'] === '2fa_locked') {
+    $error = 'Too many incorrect verification codes. Please wait 15 minutes, then sign in again.';
+}
+
+// If already logged in, redirect
+if (isLoggedIn()) {
+    header('Location: ' . $redirect);
+    exit;
+}
+
+// Handle login form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $csrfToken = $_POST['csrf_token'] ?? '';
+
+    if (!verifyCsrfToken($csrfToken)) {
+        $error = 'Invalid request. Please try again.';
+    } elseif (empty($username) || empty($password)) {
+        $error = 'Please enter both username and password.';
+    } else {
+        $result = login($username, $password);
+
+        if ($result['success']) {
+            if ($result['requires_2fa']) {
+                // Redirect to 2FA verification
+                header('Location: verify_2fa.php?redirect=' . urlencode($redirect));
+                exit;
+            } else {
+                // Normal login without 2FA
+                header('Location: ' . $redirect);
+                exit;
+            }
+        } else {
+            $error = $result['message'];
+        }
+    }
+}
+
+$csrfToken = generateCsrfToken();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -128,57 +182,6 @@
                 <p>Sign in to access the system</p>
             </div>
             
-            <?php
-            require_once __DIR__ . '/config/auth.php';
-            
-            $error = '';
-            $redirect = safeRedirectTarget($_GET['redirect'] ?? 'index.php');
-            
-            // Check for error messages from redirects
-            if (isset($_GET['error']) && $_GET['error'] === 'session_expired') {
-                $error = 'Your 2FA verification session has expired. Please log in again.';
-            }
-            if (isset($_GET['error']) && $_GET['error'] === '2fa_locked') {
-                $error = 'Too many incorrect verification codes. Please wait 15 minutes, then sign in again.';
-            }
-            
-            // If already logged in, redirect
-            if (isLoggedIn()) {
-                header('Location: ' . $redirect);
-                exit;
-            }
-            
-            // Handle login form submission
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                $username = trim($_POST['username'] ?? '');
-                $password = $_POST['password'] ?? '';
-                $csrfToken = $_POST['csrf_token'] ?? '';
-                
-                if (!verifyCsrfToken($csrfToken)) {
-                    $error = 'Invalid request. Please try again.';
-                } elseif (empty($username) || empty($password)) {
-                    $error = 'Please enter both username and password.';
-                } else {
-                    $result = login($username, $password);
-                    
-                    if ($result['success']) {
-                        if ($result['requires_2fa']) {
-                            // Redirect to 2FA verification
-                            header('Location: verify_2fa.php?redirect=' . urlencode($redirect));
-                            exit;
-                        } else {
-                            // Normal login without 2FA
-                            header('Location: ' . $redirect);
-                            exit;
-                        }
-                    } else {
-                        $error = $result['message'];
-                    }
-                }
-            }
-            
-            $csrfToken = generateCsrfToken();
-            ?>
             
             <?php if ($error): ?>
                 <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>

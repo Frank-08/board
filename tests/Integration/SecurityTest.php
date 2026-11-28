@@ -93,4 +93,29 @@ final class SecurityTest extends IntegrationTestCase
         $pat = array_values(array_filter($members, fn ($m) => ($m['last_name'] ?? '') === 'Contact'))[0];
         $this->assertSame('pat@test.invalid', $pat['email']);
     }
+
+    public function testTwoFactorPageWithoutPendingLoginRedirectsToLogin(): void
+    {
+        $res = $this->request('GET', 'verify_2fa.php');
+        $this->assertSame(302, $res['status']);
+        $this->assertStringContainsString('login.php', $res['headers']['location'] ?? '');
+    }
+
+    public function testSignedInUsersAreRedirectedAwayFromAuthPages(): void
+    {
+        $jar = $this->loginAs(TestServer::username('Viewer'));
+        foreach (['login.php', 'forgot_password.php', 'reset_password.php'] as $page) {
+            $res = $this->request('GET', $page, ['cookies' => $jar]);
+            $this->assertSame(302, $res['status'], $page);
+        }
+    }
+
+    public function testResetPasswordRejectsBogusToken(): void
+    {
+        $res = $this->request('GET', 'reset_password.php?token=' . str_repeat('a', 64));
+        $this->assertSame(200, $res['status']);
+        $this->assertStringContainsString('Invalid or expired', $res['body']);
+        $this->assertNoPhpErrors($res['body'], 'reset_password.php');
+        $this->assertArrayHasKey('content-security-policy', $res['headers']);
+    }
 }

@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Integration tests wipe the DB named by `BOARD_TEST_DB_NAME` (default `governance_board_test`), rebuild it from `schema.sql`, seed a user + API key per role (`TestServer`), and drive the app over HTTP via `php -S`. New endpoints/pages are picked up by `SmokeTest` automatically; add a role/permission test for any new mutating action.
 - `.github/workflows/pipeline.yml`: tests on every PR/push; push to `main` → staging → (approval) → production, via SSH + `DEPLOY_STRICT=1 scripts/deploy.sh`, which refuses to sync while a migration/config change is pending.
 - `config/database.php` / `config/config.php` read `BOARD_DB_*`, `BOARD_BASE_URL`, `BOARD_PASSWORD_BREACH_CHECK` env vars, falling back to the old defaults (live copies are never synced, so this doesn't affect prod).
-- Pages rely on `output_buffering` being on (they call `header()` after HTML output); the Docker image and CI use a stock php.ini that has it.
+- Pages must not depend on `output_buffering`: do all request handling (redirects, `header()`, session changes) in a PHP block at the top, before any HTML. The test server runs with `output_buffering=0` to catch this.
 
 ## Running under Apache by hand
 

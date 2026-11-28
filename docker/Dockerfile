@@ -8,9 +8,8 @@ RUN apt-get update \
  && sed -ri 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
  && rm -rf /var/lib/apt/lists/*
 
-# Use PHP's stock development php.ini. It turns output_buffering on, like the
-# distro php.ini on the live server - several pages (login.php, ...) send
-# headers after printing HTML and break without it.
+# PHP's stock development php.ini (shows errors; output_buffering on like the
+# distro php.ini on the live server).
 RUN cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

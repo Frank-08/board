@@ -101,6 +101,9 @@ final class TestServer
         $log = __DIR__ . '/../server.log';
         $env = getenv(); // BOARD_DB_* etc. reach the app's config files
         $cmd = [PHP_BINARY, '-S', self::ORIGIN_HOST . ':' . self::port(), '-t', $root,
+            // Off, so a page that sends headers after printing HTML fails here
+            // instead of only working thanks to the server's php.ini.
+            '-d', 'output_buffering=0',
             '-d', 'display_errors=1', '-d', 'error_reporting=' . E_ALL, '-d', 'log_errors=1', '-d', "error_log=$log"];
         self::$process = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, $root, $env);
         if (!is_resource(self::$process)) {
