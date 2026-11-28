@@ -9,7 +9,9 @@ inputs:
   ssh-target: { description: "user@host (SSH on port 22)", required: true }
   checkout-dir: { description: Git checkout of this repo on the server, required: true }
   live-dir: { description: Docroot deploy.sh syncs into, required: true }
-  site-url: { description: Public URL of the site, for the smoke check, required: true }
+  site-url: { description: "Public URL of the site, for the smoke check (empty = skip it)", required: false, default: "" }
+  cf-access-client-id: { description: Cloudflare Access service token id, if the site is behind Access, required: false, default: "" }
+  cf-access-client-secret: { description: Cloudflare Access service token secret, required: false, default: "" }
 runs:
   using: composite
   steps:
@@ -34,6 +36,10 @@ runs:
         set -euo pipefail
         CHECKOUT="$1"; LIVE="$2"; SHA="$3"
         cd "$CHECKOUT"
+        # Staging and production share this checkout on one server: never
+        # let two deploys move it at the same time.
+        exec 9> "$(git rev-parse --git-dir)/deploy.lock"
+        flock --timeout 600 9
         git fetch --quiet origin
         git checkout --quiet --detach "$SHA"
         echo "Deploying $(git log -1 --format='%h %s') to $LIVE"
@@ -43,9 +49,19 @@ runs:
       shell: bash
       env:
         SITE_URL: ${{ inputs.site-url }}
+        CF_ID: ${{ inputs.cf-access-client-id }}
+        CF_SECRET: ${{ inputs.cf-access-client-secret }}
       run: |
+        if [ -z "$SITE_URL" ]; then
+          echo "No SITE_URL set - smoke check skipped."
+          exit 0
+        fi
+        auth=()
+        if [ -n "$CF_ID" ]; then
+          auth=(-H "CF-Access-Client-Id: $CF_ID" -H "CF-Access-Client-Secret: $CF_SECRET")
+        fi
         for page in login.php api/whoami.php; do
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${SITE_URL%/}/$page")
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${auth[@]}" "${SITE_URL%/}/$page")
           echo "$page -> $code"
           case "$page:$code" in
             login.php:200|api/whoami.php:401) ;;

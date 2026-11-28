@@ -53,19 +53,77 @@ Each deploy SSHes to the server, checks out the exact tested commit in a git che
 
 ## 4. One-time setup
 
-### On the server
+Staging is **https://dev.togetherincouncil.com**, on the same server as production. Both deploy from one git checkout on the server.
 
-1. Create a staging site: its own docroot (e.g. `/var/www/board-staging`), its own database (import `schema.sql` + a copy of prod data if wanted), its own `config/config.php` + `config/database.php`, and an Apache vhost (e.g. `staging.example.org`) — ideally behind Cloudflare Access or HTTP auth.
-2. Create a deploy user that can write both docroots, with a git checkout of this repo (e.g. `/home/deploy/board`) that can `git fetch` (read-only GitHub deploy key).
-3. Add the public half of a new SSH key to that user's `~/.ssh/authorized_keys`.
-4. Before the first automated deploy, from the checkout: `DEPLOY_SINCE=<commit live is on> scripts/deploy.sh <docroot>` for each site, apply anything it lists, then `--done`.
+Paths below are examples: swap in your real ones. `LIVE` = the production docroot, `DEV` = the new staging docroot, `CHECKOUT` = the git checkout you already `git pull` and run `deploy.sh` from.
 
-### On GitHub (Settings)
+### A. Staging site on the server (about 45 min)
 
-1. **Environments → New environment `staging`**. Add:
-   - Secrets: `DEPLOY_SSH_KEY` (private key), `DEPLOY_KNOWN_HOSTS` (output of `ssh-keyscan your.server`)
-   - Variables: `DEPLOY_SSH_TARGET` (`deploy@your.server`), `DEPLOY_CHECKOUT_DIR`, `DEPLOY_LIVE_DIR` (staging docroot), `SITE_URL` (staging URL)
-2. **Environments → New environment `production`**: same names, production values. Tick **Required reviewers** and add yourself. Under *Deployment branches*, allow only `main`.
-3. **Rules → Rulesets → New branch ruleset** for `main`: require a pull request, require status check **Tests**, block force pushes.
+1. Docroot:
+   ```bash
+   sudo mkdir -p /var/www/dev.togetherincouncil.com && sudo chown deploy:www-data /var/www/dev.togetherincouncil.com
+   ```
+2. Separate database and DB user. Staging must never be able to touch the production DB:
+   ```sql
+   CREATE DATABASE governance_board_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'board_dev'@'localhost' IDENTIFIED BY '<new password>';
+   GRANT ALL ON governance_board_dev.* TO 'board_dev'@'localhost';
+   ```
+   Fill it with either `database/schema.sql` (empty, `admin`/`changeme123`) or a copy of prod (`mysqldump` prod, import into `governance_board_dev`).
+3. Config: copy prod's two config files into `DEV/config/`, then edit the staging copies:
+   - `database.php`: `governance_board_dev` / `board_dev` / the new password.
+   - `config.php`: `BASE_URL` = `https://dev.togetherincouncil.com`, and a new `CSRF_SECRET` (`php -r "echo bin2hex(random_bytes(32));"`).
+   - **If you copied prod data:** set `SMTP_HOST` to `''`. Otherwise a password reset on staging emails real members.
+   - Give staging its own session store. Both sites run under the same PHP, so they share session files by default. Add these lines just above `session_start()` in the staging `config.php`, then create the folder, owned by the web server user:
+     ```php
+     ini_set('session.save_path', '/var/lib/php/sessions-dev');
+     ini_set('session.gc_probability', '1');
+     ```
+4. Apache vhost: copy the production vhost, change `ServerName` to `dev.togetherincouncil.com` and `DocumentRoot` to `DEV`, copy `.htaccess` into `DEV`, then `sudo a2ensite … && sudo systemctl reload apache2`.
+5. Cloudflare: add a proxied DNS record for `dev`. Put it behind **Cloudflare Access** (Zero Trust → Access → Applications) so only you can open it.
+6. First sync, from `CHECKOUT`:
+   ```bash
+   scripts/deploy.sh /var/www/dev.togetherincouncil.com --apply
+   ```
+   If you imported prod data, apply any migrations it lists, then run `--done`.
+
+### B. Let GitHub Actions deploy (about 15 min)
+
+1. On your own machine, make a key just for deploys:
+   ```bash
+   ssh-keygen -t ed25519 -f board_deploy -N "" -C "github-actions-deploy"
+   ```
+2. Add `board_deploy.pub` to `~/.ssh/authorized_keys` of the server user that owns `CHECKOUT` and can write both docroots.
+3. That checkout must be able to `git fetch` without a password. Test it: `cd CHECKOUT && git fetch`.
+4. Tell `deploy.sh` which commit production is on, so the first automated deploy only warns about newer changes:
+   ```bash
+   DEPLOY_SINCE=$(git rev-parse HEAD) scripts/deploy.sh LIVE
+   ```
+
+### C. GitHub settings (about 10 min)
+
+Settings → **Secrets and variables → Actions**. These are shared by both environments because it's one server:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `DEPLOY_SSH_KEY` | contents of `board_deploy` (the private key) |
+| Secret | `DEPLOY_KNOWN_HOSTS` | output of `ssh-keyscan <server>` |
+| Variable | `DEPLOY_SSH_TARGET` | `user@<server>` (SSH on port 22) |
+| Variable | `DEPLOY_CHECKOUT_DIR` | `CHECKOUT` |
+
+Settings → **Environments**:
+
+| Environment | Variable `DEPLOY_LIVE_DIR` | Variable `SITE_URL` | Protection |
+|---|---|---|---|
+| `staging` | `DEV` docroot | `https://dev.togetherincouncil.com` | none |
+| `production` | `LIVE` docroot | `https://togetherincouncil.com` | **Required reviewers**: you. Deployment branches: `main` only |
+
+Settings → **Rules → Rulesets → New branch ruleset** on `main`: require a pull request, require status check **Tests**, block force pushes.
+
+### Staging behind Cloudflare Access
+
+The smoke check (`curl login.php`) gets Access's login page, not the app, and fails. Pick one:
+- In Access, add a **Service Token**, then store its two values as repo secrets `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`. The pipeline sends them automatically.
+- Or remove the staging `SITE_URL`. The smoke check is then skipped for staging.
 
 After that, the only path to production is a PR that passes tests, merged, deployed to staging, then approved.
