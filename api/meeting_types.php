@@ -31,7 +31,7 @@ switch ($method) {
             $stmt->execute([$id]);
             $meetingType = $stmt->fetch();
             
-            if (!$meetingType) {
+            if (!$meetingType || !canAccessMeetingType($meetingType['id'])) {
                 http_response_code(404);
                 echo json_encode(['error' => 'Meeting type not found']);
                 exit;
@@ -39,7 +39,8 @@ switch ($method) {
             
             echo json_encode($meetingType);
         } else {
-            $stmt = $db->query("SELECT * FROM meeting_types ORDER BY display_order ASC, name ASC");
+            // Users limited to some meeting types only see those
+            $stmt = $db->query("SELECT * FROM meeting_types WHERE " . meetingTypeScopeSql('id') . " ORDER BY display_order ASC, name ASC");
             echo json_encode($stmt->fetchAll());
         }
         break;

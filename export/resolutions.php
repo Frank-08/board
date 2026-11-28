@@ -30,6 +30,7 @@ if (!hasPermission('view_resolutions')) {
 $db = getDBConnection();
 
 $filters = readResolutionRegisterFilters($_GET);
+requireMeetingTypeAccess($filters['meeting_type_id'] ?: null, false);
 $groupBy = $_GET['group_by'] ?? 'category';
 if (!isset(RESOLUTION_REGISTER_GROUPINGS[$groupBy])) {
     $groupBy = 'category';

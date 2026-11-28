@@ -59,6 +59,15 @@ outputHeader('User Management', 'users.php');
                         <option value="">Not linked to a member</option>
                     </select>
                 </div>
+                <div class="form-group" id="meetingTypesGroup">
+                    <label for="restrictMeetingTypes" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                        <input type="checkbox" id="restrictMeetingTypes" onchange="updateMeetingTypeControls()">
+                        Limit to selected meeting types
+                    </label>
+                    <small style="color: #666; display: block;">The user only sees meetings (and their agendas, minutes, resolutions, documents and action items) of the ticked meeting types. Their role still decides what they can do there.</small>
+                    <small id="meetingTypesAdminHint" style="color: #666; display: none;">Admins always have access to every meeting type.</small>
+                    <div id="meetingTypeChoices" style="margin-top: 8px; display: none;"></div>
+                </div>
                 <div class="form-group">
                     <label for="isActive" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                         <input type="checkbox" id="isActive" checked>
@@ -76,11 +85,48 @@ outputHeader('User Management', 'users.php');
         const authData = <?php echo getAuthJsVars(); ?>;
         
         let allBoardMembers = [];
+        let allMeetingTypes = [];
 
         window.addEventListener('DOMContentLoaded', function() {
-            loadUsers();
+            loadMeetingTypes().then(loadUsers);
             loadBoardMembers();
+            document.getElementById('role').addEventListener('change', updateMeetingTypeControls);
         });
+
+        function loadMeetingTypes() {
+            return apiCall('meeting_types.php')
+                .then(types => {
+                    allMeetingTypes = Array.isArray(types) ? types : [];
+                    document.getElementById('meetingTypeChoices').innerHTML = allMeetingTypes.length
+                        ? allMeetingTypes.map(type => `
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: normal;">
+                                <input type="checkbox" class="meeting-type-choice" value="${escapeHtml(String(type.id))}">
+                                ${escapeHtml(type.name)}
+                            </label>
+                        `).join('')
+                        : '<span style="color: #999;">No meeting types yet.</span>';
+                })
+                .catch(error => console.error('Error loading meeting types:', error));
+        }
+
+        // Show the meeting type list only when limiting applies (never to Admins)
+        function updateMeetingTypeControls() {
+            const isAdminRole = document.getElementById('role').value === 'Admin';
+            const restrict = document.getElementById('restrictMeetingTypes');
+            restrict.disabled = isAdminRole;
+            document.getElementById('meetingTypesAdminHint').style.display = isAdminRole ? 'block' : 'none';
+            document.getElementById('meetingTypeChoices').style.display = restrict.checked && !isAdminRole ? 'block' : 'none';
+        }
+
+        function meetingTypeSummary(user) {
+            if (user.role === 'Admin' || !user.restrict_meeting_types) {
+                return '<span style="color: #999;">All</span>';
+            }
+            const names = (user.meeting_type_ids || [])
+                .map(id => (allMeetingTypes.find(t => Number(t.id) === Number(id)) || {}).name)
+                .filter(Boolean);
+            return names.length ? names.map(escapeHtml).join(', ') : '<span style="color: #c00;">None</span>';
+        }
 
         function loadUsers() {
             fetch('api/users.php')
@@ -104,6 +150,7 @@ outputHeader('User Management', 'users.php');
                                     <th style="padding: 12px; text-align: left;">Email</th>
                                     <th style="padding: 12px; text-align: left;">Role</th>
                                     <th style="padding: 12px; text-align: left;">Member</th>
+                                    <th style="padding: 12px; text-align: left;">Meeting Types</th>
                                     <th style="padding: 12px; text-align: left;">Status</th>
                                     <th style="padding: 12px; text-align: left;">Last Login</th>
                                     <th style="padding: 12px; text-align: left;">Actions</th>
@@ -122,6 +169,7 @@ outputHeader('User Management', 'users.php');
                                         <td style="padding: 12px;">
                                             ${user.board_member_name ? escapeHtml(user.board_member_name) : '<span style="color: #999;">—</span>'}
                                         </td>
+                                        <td style="padding: 12px;">${meetingTypeSummary(user)}</td>
                                         <td style="padding: 12px;">
                                             <span class="badge badge-${escapeHtml(user.is_active ? 'active' : 'inactive')}">
                                                 ${user.is_active ? 'Active' : 'Inactive'}
@@ -182,6 +230,11 @@ outputHeader('User Management', 'users.php');
                 document.getElementById('role').value = user.role;
                 document.getElementById('boardMemberId').value = user.board_member_id || '';
                 document.getElementById('isActive').checked = user.is_active;
+                document.getElementById('restrictMeetingTypes').checked = !!user.restrict_meeting_types;
+                const allowed = (user.meeting_type_ids || []).map(Number);
+                document.querySelectorAll('.meeting-type-choice').forEach(box => {
+                    box.checked = allowed.includes(Number(box.value));
+                });
                 passwordInput.required = false;
                 passwordInput.value = '';
                 passwordHint.style.display = 'block';
@@ -193,6 +246,7 @@ outputHeader('User Management', 'users.php');
                 passwordInput.required = true;
                 passwordHint.style.display = 'none';
             }
+            updateMeetingTypeControls();
             
             modal.style.display = 'block';
         }
@@ -212,8 +266,14 @@ outputHeader('User Management', 'users.php');
                 email: document.getElementById('email').value,
                 role: document.getElementById('role').value,
                 board_member_id: document.getElementById('boardMemberId').value || null,
-                is_active: document.getElementById('isActive').checked
+                is_active: document.getElementById('isActive').checked,
+                restrict_meeting_types: document.getElementById('restrictMeetingTypes').checked,
+                meeting_type_ids: Array.from(document.querySelectorAll('.meeting-type-choice:checked')).map(box => Number(box.value))
             };
+            if (data.restrict_meeting_types && data.role !== 'Admin' && data.meeting_type_ids.length === 0
+                && !confirm('No meeting types are ticked, so this user will not see any meetings. Save anyway?')) {
+                return;
+            }
             
             // Only include password if it's set
             if (password) {

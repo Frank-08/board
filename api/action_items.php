@@ -74,6 +74,7 @@ try {
     case 'POST':
         requirePermission('manage_action_items');
         $meetingId = (int)($data['meeting_id'] ?? 0);
+        requireMeetingAccess($meetingId);
         $stmt = $db->prepare('SELECT id FROM meetings WHERE id = ?');
         $stmt->execute([$meetingId]);
         if (!$meetingId || !$stmt->fetch()) {
@@ -118,6 +119,7 @@ try {
             sendError(403, 'You do not have permission to update action items');
         }
         $id = (int)($data['id'] ?? 0);
+        requireRecordAccess('action_items', $id);
         $stmt = $db->prepare('SELECT * FROM action_items WHERE id = ?');
         $stmt->execute([$id]);
         $existing = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -155,6 +157,7 @@ try {
     case 'DELETE':
         requirePermission('delete_action_items');
         $id = (int)($data['id'] ?? 0);
+        requireRecordAccess('action_items', $id);
         $stmt = $db->prepare('DELETE FROM action_items WHERE id = ?');
         $stmt->execute([$id]);
         if ($stmt->rowCount() === 0) {

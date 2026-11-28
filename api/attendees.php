@@ -39,6 +39,7 @@ switch ($method) {
     case 'GET':
         if (isset($_GET['meeting_id'])) {
             $meetingId = (int)$_GET['meeting_id'];
+            requireMeetingAccess($meetingId);
             $stmt = $db->prepare("
                 SELECT ma.*, bm.first_name, bm.last_name, bm.email, bm.phone, bm.title,
                     mtm.role, mtm.status as membership_status
@@ -69,6 +70,7 @@ switch ($method) {
             echo json_encode(['error' => 'meeting_id and member_id are required']);
             exit;
         }
+        requireMeetingAccess($meetingId);
 
         // Attendance is part of the record once the minutes are approved
         rejectIfMinutesApproved($db, $meetingId, 'Attendance');
@@ -118,6 +120,7 @@ switch ($method) {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('meeting_attendees', $id);
 
         // Load the attendee row up front for the lock and ownership checks
         $stmt = $db->prepare("SELECT meeting_id, member_id FROM meeting_attendees WHERE id = ?");
@@ -216,6 +219,7 @@ switch ($method) {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('meeting_attendees', $id);
         
         // Find the meeting so we can honour the lock and recompute quorum
         $stmt = $db->prepare("SELECT meeting_id FROM meeting_attendees WHERE id = ?");

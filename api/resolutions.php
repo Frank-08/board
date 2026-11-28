@@ -68,6 +68,7 @@ try {
             echo json_encode(fetchResolutionRegister($db, $filters));
         } elseif (isset($_GET['id'])) {
             $id = (int)$_GET['id'];
+            requireRecordAccess('resolutions', $id);
             $stmt = $db->prepare("
                 SELECT r.*
                 FROM resolutions r
@@ -87,6 +88,7 @@ try {
             echo json_encode($resolution);
         } elseif (isset($_GET['meeting_id'])) {
             $meetingId = (int)$_GET['meeting_id'];
+            requireMeetingAccess($meetingId);
             $stmt = $db->prepare("
                 SELECT r.*
                 FROM resolutions r
@@ -119,7 +121,8 @@ try {
             }
             $category = normaliseResolutionCategory($data['category'] ?? null);
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
-            $stmt = $db->prepare("UPDATE resolutions SET category = ? WHERE id IN ($placeholders)");
+            // Only resolutions of the user's meeting types are changed
+            $stmt = $db->prepare("UPDATE resolutions SET category = ? WHERE id IN ($placeholders) AND " . meetingScopeSql('meeting_id'));
             $stmt->execute(array_merge([$category], $ids));
             ob_end_clean();
             echo json_encode(['success' => true, 'updated' => $stmt->rowCount(), 'category' => $category]);
@@ -138,6 +141,7 @@ try {
                 echo json_encode(['error' => 'agenda_item_id and order are required']);
                 exit;
             }
+            requireRecordAccess('agenda_items', $agendaItemId);
 
             $stmt = $db->prepare("SELECT meeting_id FROM agenda_items WHERE id = ?");
             $stmt->execute([$agendaItemId]);
@@ -195,6 +199,7 @@ try {
             echo json_encode(['error' => 'meeting_id and description are required']);
             exit;
         }
+        requireMeetingAccess($meetingId);
 
         $agendaItemId = null;
         if (!empty($data['agenda_item_id'])) {
@@ -305,6 +310,7 @@ try {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('resolutions', $id);
         
         $stmt = $db->prepare("SELECT meeting_id FROM resolutions WHERE id = ?");
         $stmt->execute([$id]);
@@ -320,6 +326,18 @@ try {
             http_response_code(409);
             echo json_encode(['error' => 'Resolutions cannot be updated after minutes are approved']);
             exit;
+        }
+
+        // A changed agenda item must be on the resolution's own meeting
+        if (!empty($data['agenda_item_id'])) {
+            $stmt = $db->prepare("SELECT meeting_id FROM agenda_items WHERE id = ?");
+            $stmt->execute([(int)$data['agenda_item_id']]);
+            if ((int)$stmt->fetchColumn() !== (int)$resolution['meeting_id']) {
+                ob_end_clean();
+                http_response_code(400);
+                echo json_encode(['error' => 'Invalid agenda_item_id or agenda item does not belong to meeting']);
+                exit;
+            }
         }
 
         $validation = validateResolutionData($db, $data, $id);
@@ -389,6 +407,7 @@ try {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('resolutions', $id);
         
         $stmt = $db->prepare("SELECT meeting_id FROM resolutions WHERE id = ?");
         $stmt->execute([$id]);

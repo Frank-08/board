@@ -35,7 +35,7 @@ switch ($method) {
             $stmt->execute([$id]);
             $meeting = $stmt->fetch();
             
-            if (!$meeting) {
+            if (!$meeting || !canAccessMeetingType($meeting['meeting_type_id'])) {
                 http_response_code(404);
                 echo json_encode(['error' => 'Meeting not found']);
                 exit;
@@ -65,6 +65,10 @@ switch ($method) {
             echo json_encode($meeting);
         } elseif (isset($_GET['meeting_type_id'])) {
             $meetingTypeId = (int)$_GET['meeting_type_id'];
+            if (!canAccessMeetingType($meetingTypeId)) {
+                echo json_encode([]);
+                break;
+            }
             $status = $_GET['status'] ?? null;
             $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : null;
             
@@ -103,6 +107,7 @@ switch ($method) {
             echo json_encode(['error' => 'meeting_type_id, title, and scheduled_date are required']);
             exit;
         }
+        requireMeetingTypeAccess($meetingTypeId);
         
         $stmt = $db->prepare("INSERT INTO meetings (meeting_type_id, title, scheduled_date, end_time, location, virtual_link, quorum_required, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([
@@ -217,6 +222,10 @@ switch ($method) {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireMeetingAccess($id);
+        if (isset($data['meeting_type_id'])) {
+            requireMeetingTypeAccess((int)$data['meeting_type_id']);
+        }
         
         $updates = [];
         $params = [];
@@ -263,6 +272,7 @@ switch ($method) {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireMeetingAccess($id);
         
         $stmt = $db->prepare("DELETE FROM meetings WHERE id = ?");
         $stmt->execute([$id]);

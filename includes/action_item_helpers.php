@@ -15,7 +15,8 @@ const ACTION_ITEM_STATUSES = ['Open', 'In Progress', 'Done', 'Cancelled'];
  * Open + In Progress); meeting_type_id; assigned_member_id; overdue (bool).
  */
 function fetchActionItems(PDO $db, array $filters = []): array {
-    $where = [];
+    // Users limited to some meeting types only see those
+    $where = [meetingTypeScopeSql('m.meeting_type_id')];
     $params = [];
 
     if (!empty($filters['meeting_id'])) {

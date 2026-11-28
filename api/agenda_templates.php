@@ -24,6 +24,19 @@ if (in_array($method, ['POST', 'PUT', 'DELETE'])) {
     requirePermission('manage_agenda');
 }
 
+// Meeting type access: templates belong to a meeting type, and every
+// record the request names must be in one of the user's meeting types
+$scopeIds = $method === 'GET' ? $_GET : (json_decode(file_get_contents('php://input'), true) ?: []);
+if (!empty($scopeIds['id'])) {
+    requireRecordAccess('agenda_templates', (int)$scopeIds['id']);
+}
+if (!empty($scopeIds['parent_id'])) {
+    requireRecordAccess('agenda_templates', (int)$scopeIds['parent_id']);
+}
+if (!empty($scopeIds['meeting_type_id'])) {
+    requireMeetingTypeAccess((int)$scopeIds['meeting_type_id']);
+}
+
 switch ($method) {
     case 'GET':
         if (isset($_GET['id'])) {

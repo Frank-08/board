@@ -97,3 +97,33 @@ function extractFileNameFromUrl($url) {
 
     return urldecode($baseName);
 }
+
+/**
+ * SQL condition limiting documents (aliased $alias) to the current user's
+ * meeting types. A document is visible when its meeting type, meeting and
+ * agenda item are each either unset or accessible, so documents filed under
+ * no meeting type stay visible to everyone.
+ */
+function documentScopeSql(string $alias = 'd'): string {
+    if (!hasMeetingTypeRestriction()) {
+        return '1=1';
+    }
+    return meetingTypeScopeSql("$alias.meeting_type_id", true)
+        . ' AND ' . meetingScopeSql("$alias.meeting_id", true)
+        . " AND ($alias.agenda_item_id IS NULL OR $alias.agenda_item_id IN (SELECT id FROM agenda_items WHERE "
+        . meetingScopeSql('meeting_id') . '))';
+}
+
+/**
+ * Whether the current user may access a document. A document that does not
+ * exist counts as accessible, so the caller's own "not found" still runs.
+ */
+function canAccessDocument(PDO $db, int $documentId): bool {
+    if (!hasMeetingTypeRestriction()) {
+        return true;
+    }
+    $stmt = $db->prepare("SELECT (" . documentScopeSql('d') . ") FROM documents d WHERE d.id = ?");
+    $stmt->execute([$documentId]);
+    $ok = $stmt->fetchColumn();
+    return $ok === false || (bool)$ok;
+}

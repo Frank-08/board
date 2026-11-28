@@ -28,13 +28,87 @@ try {
     exit;
 }
 
+/**
+ * Add each user's meeting type restriction to user rows: a boolean
+ * restrict_meeting_types and the meeting_type_ids they are limited to.
+ */
+function attachUserMeetingTypes(PDO $db, array $users): array {
+    if (!$users) {
+        return $users;
+    }
+    $ids = array_map(fn($u) => (int)$u['id'], $users);
+    $stmt = $db->prepare("SELECT user_id, meeting_type_id FROM user_meeting_types WHERE user_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ") ORDER BY meeting_type_id");
+    $stmt->execute($ids);
+    $byUser = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $byUser[(int)$row['user_id']][] = (int)$row['meeting_type_id'];
+    }
+    foreach ($users as &$user) {
+        $user['restrict_meeting_types'] = !empty($user['restrict_meeting_types']);
+        $user['meeting_type_ids'] = $byUser[(int)$user['id']] ?? [];
+    }
+    unset($user);
+    return $users;
+}
+
+/**
+ * Read restrict_meeting_types / meeting_type_ids from a request body.
+ * Returns null when the body sets neither; exits with 400 on bad input.
+ *
+ * @return array{restrict: ?bool, ids: ?int[]}|null
+ */
+function readMeetingTypeRestriction(PDO $db, array $data): ?array {
+    if (!array_key_exists('restrict_meeting_types', $data) && !array_key_exists('meeting_type_ids', $data)) {
+        return null;
+    }
+    $ids = null;
+    if (array_key_exists('meeting_type_ids', $data)) {
+        if (!is_array($data['meeting_type_ids'])) {
+            http_response_code(400);
+            echo json_encode(['error' => 'meeting_type_ids must be a list']);
+            exit;
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', $data['meeting_type_ids']))));
+        if ($ids) {
+            $stmt = $db->prepare("SELECT COUNT(*) FROM meeting_types WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+            $stmt->execute($ids);
+            if ((int)$stmt->fetchColumn() !== count($ids)) {
+                http_response_code(400);
+                echo json_encode(['error' => 'Unknown meeting type in meeting_type_ids']);
+                exit;
+            }
+        }
+    }
+    return [
+        'restrict' => array_key_exists('restrict_meeting_types', $data) ? !empty($data['restrict_meeting_types']) : null,
+        'ids' => $ids,
+    ];
+}
+
+/**
+ * Save a user's meeting type restriction (only the parts that were sent).
+ */
+function saveMeetingTypeRestriction(PDO $db, int $userId, array $restriction): void {
+    if ($restriction['restrict'] !== null) {
+        $db->prepare("UPDATE users SET restrict_meeting_types = ? WHERE id = ?")
+            ->execute([$restriction['restrict'] ? 1 : 0, $userId]);
+    }
+    if ($restriction['ids'] !== null) {
+        $db->prepare("DELETE FROM user_meeting_types WHERE user_id = ?")->execute([$userId]);
+        $insert = $db->prepare("INSERT INTO user_meeting_types (user_id, meeting_type_id) VALUES (?, ?)");
+        foreach ($restriction['ids'] as $meetingTypeId) {
+            $insert->execute([$userId, $meetingTypeId]);
+        }
+    }
+}
+
 switch ($method) {
     case 'GET':
         try {
             if (isset($_GET['id'])) {
                 $id = (int)$_GET['id'];
                 $stmt = $db->prepare("
-                    SELECT u.id, u.username, u.email, u.role, u.board_member_id, u.is_active, u.last_login, u.created_at,
+                    SELECT u.id, u.username, u.email, u.role, u.board_member_id, u.is_active, u.restrict_meeting_types, u.last_login, u.created_at,
                            CONCAT(bm.first_name, ' ', bm.last_name) as board_member_name
                     FROM users u
                     LEFT JOIN board_members bm ON u.board_member_id = bm.id
@@ -49,17 +123,17 @@ switch ($method) {
                     exit;
                 }
                 
-                echo json_encode($user);
+                echo json_encode(attachUserMeetingTypes($db, [$user])[0]);
             } else {
                 // List all users
                 $stmt = $db->query("
-                    SELECT u.id, u.username, u.email, u.role, u.board_member_id, u.is_active, u.last_login, u.created_at,
+                    SELECT u.id, u.username, u.email, u.role, u.board_member_id, u.is_active, u.restrict_meeting_types, u.last_login, u.created_at,
                            CONCAT(bm.first_name, ' ', bm.last_name) as board_member_name
                     FROM users u
                     LEFT JOIN board_members bm ON u.board_member_id = bm.id
                     ORDER BY u.username
                 ");
-                echo json_encode($stmt->fetchAll());
+                echo json_encode(attachUserMeetingTypes($db, $stmt->fetchAll()));
             }
         } catch (PDOException $e) {
             http_response_code(500);
@@ -80,6 +154,7 @@ switch ($method) {
             // Bind as 0/1: a PHP bool false becomes '' under non-emulated
             // prepares and the INSERT into an integer column then errors.
             $isActive = (isset($data['is_active']) && !(bool)$data['is_active']) ? 0 : 1;
+            $restriction = readMeetingTypeRestriction($db, $data);
             
             // Validation
             if (empty($username) || empty($password) || empty($email)) {
@@ -143,17 +218,20 @@ switch ($method) {
             $userId = $db->lastInsertId();
             // The admin knows this password, so the user must replace it
             setMustChangePassword((int)$userId, true);
+            if ($restriction !== null) {
+                saveMeetingTypeRestriction($db, (int)$userId, $restriction);
+            }
             
             // Return created user
             $stmt = $db->prepare("
-                SELECT u.id, u.username, u.email, u.role, u.board_member_id, u.is_active, u.created_at,
+                SELECT u.id, u.username, u.email, u.role, u.board_member_id, u.is_active, u.restrict_meeting_types, u.created_at,
                        CONCAT(bm.first_name, ' ', bm.last_name) as board_member_name
                 FROM users u
                 LEFT JOIN board_members bm ON u.board_member_id = bm.id
                 WHERE u.id = ?
             ");
             $stmt->execute([$userId]);
-            echo json_encode($stmt->fetch());
+            echo json_encode(attachUserMeetingTypes($db, [$stmt->fetch()])[0]);
         } catch (PDOException $e) {
             http_response_code(500);
             echo json_encode(['error' => publicErrorMessage($e, 'Database error')]);
@@ -266,16 +344,26 @@ switch ($method) {
             $deactivated = !(bool)$data['is_active'];
         }
         
-        if (empty($updates)) {
+        // Meeting types the user is limited to
+        $restriction = readMeetingTypeRestriction($db, $data);
+
+        if (empty($updates) && $restriction === null) {
             http_response_code(400);
             echo json_encode(['error' => 'No fields to update']);
             exit;
         }
         
-        $params[] = $id;
-        $sql = "UPDATE users SET " . implode(', ', $updates) . " WHERE id = ?";
-        $stmt = $db->prepare($sql);
-        $stmt->execute($params);
+        $db->beginTransaction();
+        if ($updates) {
+            $params[] = $id;
+            $sql = "UPDATE users SET " . implode(', ', $updates) . " WHERE id = ?";
+            $stmt = $db->prepare($sql);
+            $stmt->execute($params);
+        }
+        if ($restriction !== null) {
+            saveMeetingTypeRestriction($db, $id, $restriction);
+        }
+        $db->commit();
 
         // Sign the user out everywhere when their password is reset or the
         // account is switched off (role changes apply on the next request
@@ -291,14 +379,14 @@ switch ($method) {
         
         // Return updated user
         $stmt = $db->prepare("
-            SELECT u.id, u.username, u.email, u.role, u.board_member_id, u.is_active, u.last_login, u.created_at,
+            SELECT u.id, u.username, u.email, u.role, u.board_member_id, u.is_active, u.restrict_meeting_types, u.last_login, u.created_at,
                    CONCAT(bm.first_name, ' ', bm.last_name) as board_member_name
             FROM users u
             LEFT JOIN board_members bm ON u.board_member_id = bm.id
             WHERE u.id = ?
         ");
         $stmt->execute([$id]);
-        echo json_encode($stmt->fetch());
+        echo json_encode(attachUserMeetingTypes($db, [$stmt->fetch()])[0]);
         break;
         
     case 'DELETE':

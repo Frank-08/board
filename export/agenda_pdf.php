@@ -21,6 +21,9 @@ if (!$meetingId) {
     die('Meeting ID is required');
 }
 
+// Users limited to some meeting types can't export other types' meetings
+requireMeetingAccess($meetingId, false);
+
 $db = getDBConnection();
 
 // Get meeting details
