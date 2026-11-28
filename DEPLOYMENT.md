@@ -38,8 +38,18 @@ Adding tests: copy a file in `tests/Integration/`. `$this->api('Clerk', 'POST', 
 
 | Trigger | Runs |
 |---|---|
-| Pull request / push to any branch | Tests |
-| Push to `main` | Tests → deploy to **staging** → wait for approval → deploy to **production** |
+| Pull request | Tests |
+| **Run workflow** button, any branch | Tests → deploy that branch to **staging** (never production) |
+| Push to `main` (merged PR) | Tests → deploy to **staging** → wait for approval → deploy to **production** |
+
+### Trying a branch on staging before merging
+
+1. GitHub → **Actions** → **Pipeline** → **Run workflow**.
+2. Pick the branch, leave "Deploy this branch to staging" ticked, click **Run workflow**.
+3. When it's green (about 3 min), open https://dev.togetherincouncil.com.
+
+Staging then shows that branch until the next deploy (another branch, or the next merge to `main`) replaces it.
+If the branch adds a migration, the deploy stops until you run it against the **staging** database (see below). If you then abandon that branch, the staging DB keeps the migration's changes, so reload staging from a fresh copy of prod.
 
 Each deploy SSHes to the server, checks out the exact tested commit in a git checkout there, and runs `scripts/deploy.sh <docroot> --apply` with `DEPLOY_STRICT=1`. Strict mode **stops before copying anything** if a migration or config change is pending, so code never goes live ahead of the migration it needs. Then it checks `login.php` answers 200.
 

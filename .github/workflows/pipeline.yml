@@ -5,6 +5,10 @@
 # for a reviewer to approve the "production" environment before going live.
 # Nothing reaches production without passing the tests and staging first.
 #
+# To try a branch on staging BEFORE merging: Actions -> Pipeline -> Run
+# workflow -> pick the branch. It runs the tests, then deploys that branch
+# to staging only. Production is only ever deployed from a push to main.
+#
 # Setup (once): see DEPLOYMENT.md.
 name: Pipeline
 
@@ -13,6 +17,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy_staging:
+        description: Deploy this branch to staging after the tests pass
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -57,7 +66,9 @@ jobs:
   deploy-staging:
     name: Deploy to staging
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_dispatch' && inputs.deploy_staging)
     runs-on: ubuntu-latest
     environment:
       name: staging
@@ -80,6 +91,8 @@ jobs:
   deploy-production:
     name: Deploy to production
     needs: deploy-staging
+    # Never from a manual branch deploy - only a merge to main goes live
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Required reviewers on this environment make the job wait for approval
     environment:
