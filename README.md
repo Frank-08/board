@@ -2,6 +2,8 @@
 
 A comprehensive LAMP (Linux, Apache, MySQL, PHP) stack application for managing governance boards, board members, meetings, agendas, minutes, and resolutions.
 
+**Developing:** `docker compose up -d` gives you a local copy on http://localhost:8080; `docker compose exec app scripts/test.sh` runs the tests. Changes reach production only through a tested PR, staging and an approval — see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Features
 
 - **Meeting Type Management**: Manage multiple meeting types (e.g., Standing Committee, Presbytery in Council, PRC, RPC, Workshop)

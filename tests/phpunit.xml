@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Run with scripts/test.sh (sets up the test database first), or:
+    tests/vendor/bin/phpunit -c tests/phpunit.xml, optionally with: testsuite unit
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="bootstrap.php"
+         colors="true"
+         failOnWarning="true"
+         failOnRisky="true"
+         cacheDirectory=".phpunit.cache">
+    <testsuites>
+        <testsuite name="unit">
+            <directory>Unit</directory>
+        </testsuite>
+        <testsuite name="integration">
+            <directory>Integration</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <!-- Defaults; real environment variables win (CI sets the DB host/port). -->
+        <env name="BOARD_DB_HOST" value="127.0.0.1" force="false"/>
+        <env name="BOARD_DB_NAME" value="governance_board_test" force="false"/>
+        <env name="BOARD_DB_USER" value="board_test" force="false"/>
+        <env name="BOARD_DB_PASS" value="board_test" force="false"/>
+        <env name="BOARD_PASSWORD_BREACH_CHECK" value="0" force="false"/>
+        <env name="BOARD_TEST_PORT" value="8099" force="false"/>
+    </php>
+</phpunit>

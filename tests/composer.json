@@ -1,0 +1,18 @@
+{
+    "name": "board/tests",
+    "description": "Test tooling for Together in Council. Dev/CI only - never installed on the live site.",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload-dev": {
+        "psr-4": { "Board\\Tests\\": "" }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

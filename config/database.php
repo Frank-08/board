@@ -1,11 +1,16 @@
 <?php
 /**
  * Database Configuration
+ *
+ * The BOARD_DB_* environment variables override these defaults. They are
+ * set by the Docker dev environment (docker-compose.yml) and the test
+ * runner (scripts/test.sh / CI). The live copy of this file is never
+ * synced by scripts/deploy.sh, so production keeps its own values.
  */
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'governance_board');
-define('DB_USER', 'root');
-define('DB_PASS', '');
+define('DB_HOST', getenv('BOARD_DB_HOST') ?: 'localhost');
+define('DB_NAME', getenv('BOARD_DB_NAME') ?: 'governance_board');
+define('DB_USER', getenv('BOARD_DB_USER') ?: 'root');
+define('DB_PASS', getenv('BOARD_DB_PASS') !== false ? getenv('BOARD_DB_PASS') : '');
 define('DB_CHARSET', 'utf8mb4');
 
 /**

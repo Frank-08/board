@@ -1,0 +1,54 @@
+name: Deploy over SSH
+description: >-
+  Checks out the tested commit in a git checkout on the server, syncs it into
+  the docroot with scripts/deploy.sh (strict: stops if a migration/config
+  change is pending), then checks the site answers.
+inputs:
+  ssh-key: { description: Private key of the deploy user, required: true }
+  known-hosts: { description: "ssh-keyscan line(s) for the server", required: true }
+  ssh-target: { description: "user@host (SSH on port 22)", required: true }
+  checkout-dir: { description: Git checkout of this repo on the server, required: true }
+  live-dir: { description: Docroot deploy.sh syncs into, required: true }
+  site-url: { description: Public URL of the site, for the smoke check, required: true }
+runs:
+  using: composite
+  steps:
+    - name: Set up SSH
+      shell: bash
+      env:
+        SSH_KEY: ${{ inputs.ssh-key }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+      run: |
+        install -d -m 700 ~/.ssh
+        printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+        printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+    - name: Sync tested commit to the server
+      shell: bash
+      env:
+        TARGET: ${{ inputs.ssh-target }}
+        CHECKOUT: ${{ inputs.checkout-dir }}
+        LIVE: ${{ inputs.live-dir }}
+        SHA: ${{ github.sha }}
+      run: |
+        ssh -i ~/.ssh/id_deploy -o BatchMode=yes "$TARGET" bash -s -- "$CHECKOUT" "$LIVE" "$SHA" <<'REMOTE'
+        set -euo pipefail
+        CHECKOUT="$1"; LIVE="$2"; SHA="$3"
+        cd "$CHECKOUT"
+        git fetch --quiet origin
+        git checkout --quiet --detach "$SHA"
+        echo "Deploying $(git log -1 --format='%h %s') to $LIVE"
+        DEPLOY_STRICT=1 scripts/deploy.sh "$LIVE" --apply
+        REMOTE
+    - name: Smoke check
+      shell: bash
+      env:
+        SITE_URL: ${{ inputs.site-url }}
+      run: |
+        for page in login.php api/whoami.php; do
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${SITE_URL%/}/$page")
+          echo "$page -> $code"
+          case "$page:$code" in
+            login.php:200|api/whoami.php:401) ;;
+            *) echo "::error::$page returned $code"; exit 1 ;;
+          esac
+        done

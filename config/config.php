@@ -5,7 +5,7 @@
 define('APP_NAME', 'Together in Council');
 define('APP_VERSION', '1.0.0');
 // Must be https:// in production - password reset links are built from it
-define('BASE_URL', 'http://localhost/board');
+define('BASE_URL', getenv('BOARD_BASE_URL') ?: 'http://localhost/board');
 
 // Organisation name shown on the agenda/minutes letterhead, e.g.
 // "{ORGANIZATION_NAME} {meeting type name}" -> "PRESBYTERY OF YARRA YARRA STANDING COMMITTEE"
@@ -60,7 +60,8 @@ define('TRUSTED_CLIENT_IP_HEADER', '');
 
 // Reject new passwords found in the Have I Been Pwned breach corpus (only the
 // first 5 chars of the SHA-1 are sent; skipped if the API can't be reached).
-define('PASSWORD_BREACH_CHECK', true);
+// BOARD_PASSWORD_BREACH_CHECK=0 turns it off (tests and CI run offline).
+define('PASSWORD_BREACH_CHECK', getenv('BOARD_PASSWORD_BREACH_CHECK') !== '0');
 
 // Optional: write this app's PHP errors to their own file instead of the
 // shared web server log, so `scripts/logs.sh` shows only this app. Must be
