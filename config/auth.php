@@ -356,6 +356,16 @@ function envBanner(): string {
     return '<div class="env-banner" role="note">' . $label . ' &mdash; not the live site</div>';
 }
 
+/**
+ * URL for a file under assets/ with ?v=<last-modified time>, so a changed
+ * stylesheet or script gets a new URL and Cloudflare/browser caches can't
+ * keep serving the old copy after a deploy. HTML-escaped, ready for href/src.
+ */
+function assetUrl(string $path): string {
+    $mtime = @filemtime(dirname(__DIR__) . '/' . $path);
+    return htmlspecialchars($path . ($mtime ? '?v=' . $mtime : ''), ENT_QUOTES);
+}
+
 // Role hierarchy (higher index = more permissions)
 define('ROLE_HIERARCHY', [
     'Viewer' => 1,

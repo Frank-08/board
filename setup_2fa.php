@@ -126,7 +126,7 @@ if (isset($_SESSION['2fa_setup_secret']) && !$isEnabled) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars(envTitlePrefix()); ?>Two-Factor Authentication Setup - Together in Council</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="<?php echo assetUrl('assets/css/style.css'); ?>">
     <style>
         .container {
             max-width: 800px;

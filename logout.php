@@ -26,7 +26,7 @@ if (!isLoggedIn()) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars(envTitlePrefix()); ?>Log out - Together in Council</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="<?php echo assetUrl('assets/css/style.css'); ?>">
 </head>
 <body class="<?php echo envBodyClass(); ?>"><?php echo envBanner(); ?>
     <div style="max-width: 400px; margin: 80px auto; text-align: center;">

@@ -100,5 +100,6 @@ final class SmokeTest extends IntegrationTestCase
         $this->assertStringContainsString('<body class="env-production">', $res['body']);
         $this->assertStringNotContainsString('env-banner', $res['body']);
         $this->assertStringContainsString('<title>Login - Together in Council</title>', $res['body']);
+        $this->assertMatchesRegularExpression('/href="assets\/css\/style\.css\?v=\d+"/', $res['body']);
     }
 }
