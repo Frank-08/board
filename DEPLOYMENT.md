@@ -130,6 +130,23 @@ Settings → **Environments**:
 
 Settings → **Rules → Rulesets → New branch ruleset** on `main`: require a pull request, require status check **Tests**, block force pushes.
 
+### SSH only on Tailscale
+
+Leave SSH closed to the internet. Each deploy job joins your tailnet as a temporary machine tagged `tag:ci`, and it disappears when the job ends.
+
+1. Tailscale admin → **Access controls**. Add the tag and allow it to reach only the server's SSH port. Use your server's real name or tag, and keep your existing rules:
+   ```json
+   "tagOwners": { "tag:ci": ["autogroup:admin"] },
+   "grants": [ { "src": ["tag:ci"], "dst": ["<server-name>"], "ip": ["tcp:22"] } ]
+   ```
+   If your policy uses `"acls"` instead of `"grants"`: `{ "action": "accept", "src": ["tag:ci"], "dst": ["<server-name>:22"] }`.
+2. Tailscale admin → **Settings → OAuth clients → Generate**: scope **Auth Keys: write**, tag `tag:ci`.
+3. GitHub repo secrets: `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET`.
+4. Set `DEPLOY_SSH_TARGET` to `deploy@<server's 100.x Tailscale IP>`. Get the IP with `tailscale ip -4` on the server.
+5. Regenerate `DEPLOY_KNOWN_HOSTS` for that IP, from a machine on your tailnet: `ssh-keyscan <100.x IP>`.
+
+The smoke check still uses the public `SITE_URL`.
+
 ### Staging behind Cloudflare Access
 
 The smoke check (`curl login.php`) gets Access's login page, not the app, and fails. Pick one:

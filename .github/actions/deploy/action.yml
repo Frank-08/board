@@ -6,7 +6,9 @@ description: >-
 inputs:
   ssh-key: { description: Private key of the deploy user, required: true }
   known-hosts: { description: "ssh-keyscan line(s) for the server", required: true }
-  ssh-target: { description: "user@host (SSH on port 22)", required: true }
+  ssh-target: { description: "user@host (SSH on port 22); with Tailscale, the server's 100.x address", required: true }
+  ts-oauth-client-id: { description: Tailscale OAuth client id - joins the tailnet first, so SSH can stay tailnet-only, required: false, default: "" }
+  ts-oauth-secret: { description: Tailscale OAuth client secret, required: false, default: "" }
   checkout-dir: { description: Git checkout of this repo on the server, required: true }
   live-dir: { description: Docroot deploy.sh syncs into, required: true }
   site-url: { description: "Public URL of the site, for the smoke check (empty = skip it)", required: false, default: "" }
@@ -15,6 +17,13 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Join the tailnet
+      if: inputs.ts-oauth-client-id != ''
+      uses: tailscale/github-action@v3
+      with:
+        oauth-client-id: ${{ inputs.ts-oauth-client-id }}
+        oauth-secret: ${{ inputs.ts-oauth-secret }}
+        tags: tag:ci
     - name: Set up SSH
       shell: bash
       env:
