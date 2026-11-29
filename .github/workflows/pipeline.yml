@@ -85,8 +85,6 @@ jobs:
           checkout-dir: ${{ vars.DEPLOY_CHECKOUT_DIR }}
           live-dir: ${{ vars.DEPLOY_LIVE_DIR }}
           site-url: ${{ vars.SITE_URL }}
-          cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
 
@@ -112,7 +110,5 @@ jobs:
           checkout-dir: ${{ vars.DEPLOY_CHECKOUT_DIR }}
           live-dir: ${{ vars.DEPLOY_LIVE_DIR }}
           site-url: ${{ vars.SITE_URL }}
-          cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           ts-oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}

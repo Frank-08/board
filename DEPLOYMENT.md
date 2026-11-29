@@ -51,7 +51,7 @@ Adding tests: copy a file in `tests/Integration/`. `$this->api('Clerk', 'POST', 
 Staging then shows that branch until the next deploy (another branch, or the next merge to `main`) replaces it.
 If the branch adds a migration, the deploy stops until you run it against the **staging** database (see below). If you then abandon that branch, the staging DB keeps the migration's changes, so reload staging from a fresh copy of prod.
 
-Each deploy SSHes to the server, checks out the exact tested commit in a git checkout there, and runs `scripts/deploy.sh <docroot> --apply` with `DEPLOY_STRICT=1`. Strict mode **stops before copying anything** if a migration or config change is pending, so code never goes live ahead of the migration it needs. Then it checks `login.php` answers 200.
+Each deploy SSHes to the server, checks out the exact tested commit in a git checkout there, and runs `scripts/deploy.sh <docroot> --apply` with `DEPLOY_STRICT=1`. Strict mode **stops before copying anything** if a migration or config change is pending, so code never goes live ahead of the migration it needs. Then, on the server, it checks `login.php` answers 200 (bypassing Cloudflare).
 
 ### When a deploy stops on a pending migration
 
@@ -145,12 +145,9 @@ Leave SSH closed to the internet. Each deploy job joins your tailnet as a tempor
 4. Set `DEPLOY_SSH_TARGET` to `deploy@<server's 100.x Tailscale IP>`. Get the IP with `tailscale ip -4` on the server.
 5. Regenerate `DEPLOY_KNOWN_HOSTS` for that IP, from a machine on your tailnet: `ssh-keyscan <100.x IP>`.
 
-The smoke check still uses the public `SITE_URL`.
 
-### Staging behind Cloudflare Access
+### Cloudflare (WAF, Access)
 
-The smoke check (`curl login.php`) gets Access's login page, not the app, and fails. Pick one:
-- In Access, add a **Service Token**, then store its two values as repo secrets `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`. The pipeline sends them automatically.
-- Or remove the staging `SITE_URL`. The smoke check is then skipped for staging.
+Nothing to configure. The after-deploy check runs **on the server** over the same SSH connection. It asks Apache for `login.php` at `127.0.0.1`, using the site's real hostname so the right vhost and certificate answer. It never goes through Cloudflare, so the WAF and Access need no exception for GitHub.
 
 After that, the only path to production is a PR that passes tests, merged, deployed to staging, then approved.
