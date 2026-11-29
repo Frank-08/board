@@ -8,12 +8,12 @@ This repository is a LAMP-stack PHP application for managing board meetings, age
 - **Config & DB access:** Database constants and `getDBConnection()` live in `config/database.php` — use this function for DB access (it returns a PDO connection with exceptions enabled). Global app settings (including the `SHAREPOINT_TENANTS` allow-list) are in `config/config.php`.
 
 - **API conventions:** Each file in `api/` is a self-contained REST-like endpoint that:
-  - sets `Content-Type: application/json` and CORS headers (see `api/agenda.php`, `api/documents.php`),
+  - sets `Content-Type: application/json` and no CORS headers — the API is same-origin only (see `api/agenda.php`, `api/documents.php`),
   - inspects `$_SERVER['REQUEST_METHOD']` for GET/POST/PUT/DELETE, and
   - uses prepared statements via PDO from `getDBConnection()`.
 
 - **Important patterns to preserve**
-  - Item numbering: agenda items use item numbers in `YY.M.SEQ` format generated in `api/agenda.php` (see the sequence logic and reorder flow).
+  - Item numbering: agenda items use item numbers in `SHORTCODE.YY.MM.NN` format (`YY.MM.NN` without a shortcode, see `formatAgendaItemNumber()` in `includes/agenda_helpers.php`) generated in `api/agenda.php` (see the sequence logic and reorder flow).
   - Reorder flow: reorder requests are POST JSON with `{ "action": "reorder", "meeting_id": X, "order": [id1,id2,...] }` (see `api/agenda.php`).
   - Documents: `api/documents.php` takes a JSON body with `sharepoint_url`, validated by `normaliseSharePointUrl()` in `includes/document_helpers.php`. `api/download.php` / `api/view_pdf.php` re-validate and redirect. Do not add local file upload handling.
 
