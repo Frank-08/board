@@ -9,7 +9,7 @@ Nothing reaches production without passing the tests and running on staging firs
 docker compose up -d
 ```
 
-- App: http://localhost:8080 — sign in as `admin` / `changeme123` (you'll be made to change it).
+- App: http://localhost:8080 — sign in as `admin` / `changeme123` (you'll be made to change it). It's green, with a "LOCAL DEVELOPMENT" banner.
 - Your checkout is mounted into the container, so edits show up on refresh.
 - MySQL is on `127.0.0.1:3306`: dev DB `governance_board` (user `board`/`board`), test DB `governance_board_test` (user `board_test`/`board_test`).
 - Reset everything: `docker compose down -v`.
@@ -83,6 +83,7 @@ Paths below are examples: swap in your real ones. `LIVE` = the production docroo
 3. Config: copy prod's two config files into `DEV/config/`, then edit the staging copies:
    - `database.php`: `governance_board_dev` / `board_dev` / the new password.
    - `config.php`: `BASE_URL` = `https://dev.togetherincouncil.com`, and a new `CSRF_SECRET` (`php -r "echo bin2hex(random_bytes(32));"`).
+   - `config.php`: add `define('APP_ENV', 'staging');`. This gives staging its orange colours, a "STAGING — not the live site" banner and a `[STAGING]` tab title. Production needs nothing: no `APP_ENV` means production.
    - **If you copied prod data:** set `SMTP_HOST` to `''`. Otherwise a password reset on staging emails real members.
    - Give staging its own session store. Both sites run under the same PHP, so they share session files by default. Add these lines just above `session_start()` in the staging `config.php`, then create the folder, owned by the web server user:
      ```php

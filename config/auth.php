@@ -322,6 +322,40 @@ function publicErrorMessage(Throwable $e, string $summary): string {
     return "$summary (error reference $ref)";
 }
 
+/**
+ * Which copy of the site this is: 'production' (the default), 'staging'
+ * (dev.togetherincouncil.com) or 'development' (local Docker). Set per site
+ * with define('APP_ENV', 'staging') in that site's config/config.php, or the
+ * BOARD_APP_ENV environment variable. Non-production sites get their own
+ * colour palette, a banner and a tab-title prefix so they can't be mistaken
+ * for the live site.
+ */
+function appEnvironment(): string {
+    $env = defined('APP_ENV') ? APP_ENV : (getenv('BOARD_APP_ENV') ?: 'production');
+    return in_array($env, ['production', 'staging', 'development'], true) ? $env : 'production';
+}
+
+/** class attribute for <body>: selects the colour palette in style.css */
+function envBodyClass(): string {
+    return 'env-' . appEnvironment();
+}
+
+/** "[STAGING] " etc. for <title>, empty in production */
+function envTitlePrefix(): string {
+    $env = appEnvironment();
+    return $env === 'production' ? '' : '[' . strtoupper($env) . '] ';
+}
+
+/** Banner at the top of every page, empty in production */
+function envBanner(): string {
+    $env = appEnvironment();
+    if ($env === 'production') {
+        return '';
+    }
+    $label = $env === 'staging' ? 'STAGING' : 'LOCAL DEVELOPMENT';
+    return '<div class="env-banner" role="note">' . $label . ' &mdash; not the live site</div>';
+}
+
 // Role hierarchy (higher index = more permissions)
 define('ROLE_HIERARCHY', [
     'Viewer' => 1,

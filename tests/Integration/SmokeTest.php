@@ -93,4 +93,12 @@ final class SmokeTest extends IntegrationTestCase
     {
         $this->assertSame(403, $this->request('GET', 'api/index.php')['status']);
     }
+
+    public function testProductionLooksLikeProduction(): void
+    {
+        $res = $this->request('GET', 'login.php');
+        $this->assertStringContainsString('<body class="env-production">', $res['body']);
+        $this->assertStringNotContainsString('env-banner', $res['body']);
+        $this->assertStringContainsString('<title>Login - Together in Council</title>', $res['body']);
+    }
 }

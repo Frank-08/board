@@ -1,5 +1,40 @@
 /* PYY Meeting Management System Styles */
 
+/* Colour palette. Production keeps the original purple; staging and local
+   development get their own so they can't be mistaken for the live site
+   (body class from envBodyClass() in config/auth.php). */
+:root,
+body.env-production {
+    --accent: #667eea;
+    --accent-2: #764ba2;
+    --accent-dark: #5568d3;
+}
+
+body.env-staging {
+    --accent: #c8560f;
+    --accent-2: #8e2f0b;
+    --accent-dark: #a5450b;
+}
+
+body.env-development {
+    --accent: #1e8449;
+    --accent-2: #0e6251;
+    --accent-dark: #186a3b;
+}
+
+.env-banner {
+    position: sticky;
+    top: 0;
+    z-index: 10000;
+    padding: 6px 12px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    color: #fff;
+    background: repeating-linear-gradient(-45deg, var(--accent-2) 0 14px, var(--accent) 14px 28px);
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -20,7 +55,7 @@ body {
 }
 
 header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
     color: white;
     padding: 20px;
     border-radius: 8px;
@@ -115,12 +150,12 @@ main {
 }
 
 .btn-primary {
-    background-color: #667eea;
+    background-color: var(--accent);
     color: white;
 }
 
 .btn-primary:hover {
-    background-color: #5568d3;
+    background-color: var(--accent-dark);
 }
 
 .btn-secondary {
@@ -155,7 +190,7 @@ main {
 }
 
 .stat-card {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
     color: white;
     padding: 20px;
     border-radius: 8px;
@@ -205,7 +240,7 @@ main {
     border-radius: 8px;
     cursor: pointer;
     transition: transform 0.2s, box-shadow 0.2s;
-    border-left: 4px solid #667eea;
+    border-left: 4px solid var(--accent);
 }
 
 .meeting-item:hover {
@@ -292,12 +327,12 @@ main {
 }
 
 .tab-btn:hover {
-    color: #667eea;
+    color: var(--accent);
 }
 
 .tab-btn.active {
-    color: #667eea;
-    border-bottom-color: #667eea;
+    color: var(--accent);
+    border-bottom-color: var(--accent);
 }
 
 .tab-content {
@@ -320,7 +355,7 @@ main {
     background: #f9f9f9;
     padding: 20px;
     border-radius: 8px;
-    border-left: 4px solid #667eea;
+    border-left: 4px solid var(--accent);
 }
 
 .member-header {
@@ -336,7 +371,7 @@ main {
 }
 
 .member-role {
-    color: #667eea;
+    color: var(--accent);
     font-weight: 600;
     margin-bottom: 5px;
 }
@@ -505,7 +540,7 @@ main {
     padding: 15px;
     margin-bottom: 15px;
     border-radius: 6px;
-    border-left: 4px solid #667eea;
+    border-left: 4px solid var(--accent);
 }
 
 .agenda-item-with-resolution {
@@ -570,12 +605,12 @@ main {
 }
 
 .agenda-item.drag-over-top {
-    border-top: 3px solid #667eea;
+    border-top: 3px solid var(--accent);
     padding-top: 18px;
 }
 
 .agenda-item.drag-over-bottom {
-    border-bottom: 3px solid #667eea;
+    border-bottom: 3px solid var(--accent);
     padding-bottom: 18px;
 }
 

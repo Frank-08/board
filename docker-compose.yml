@@ -33,6 +33,7 @@ services:
       BOARD_DB_PASS: board
       BOARD_BASE_URL: http://localhost:8080
       BOARD_PASSWORD_BREACH_CHECK: "0"
+      BOARD_APP_ENV: development
       BOARD_TEST_DB_HOST: db
     volumes:
       - .:/var/www/html
