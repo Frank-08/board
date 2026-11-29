@@ -32,6 +32,9 @@ switch ($method) {
     case 'GET':
         if (isset($_GET['id'])) {
             $id = (int)$_GET['id'];
+            if (!canAccessDocument($db, $id)) {
+                denyMeetingTypeAccess();
+            }
             $stmt = $db->prepare("
                 SELECT d.*, 
                     bm.first_name as uploaded_first_name, bm.last_name as uploaded_last_name,
@@ -53,6 +56,7 @@ switch ($method) {
             echo json_encode($document);
         } elseif (isset($_GET['meeting_id'])) {
             $meetingId = (int)$_GET['meeting_id'];
+            requireMeetingAccess($meetingId);
             $stmt = $db->prepare("
                 SELECT d.*, 
                     bm.first_name as uploaded_first_name, bm.last_name as uploaded_last_name,
@@ -67,6 +71,7 @@ switch ($method) {
             echo json_encode($stmt->fetchAll());
         } elseif (isset($_GET['agenda_item_id'])) {
             $agendaItemId = (int)$_GET['agenda_item_id'];
+            requireRecordAccess('agenda_items', $agendaItemId);
             $stmt = $db->prepare("
                 SELECT d.*, 
                     bm.first_name as uploaded_first_name, bm.last_name as uploaded_last_name
@@ -90,6 +95,7 @@ switch ($method) {
                 LEFT JOIN agenda_items ai ON d.agenda_item_id = ai.id
                 LEFT JOIN meetings m ON d.meeting_id = m.id
                 LEFT JOIN meeting_types mt ON d.meeting_type_id = mt.id
+                WHERE " . documentScopeSql('d') . "
                 ORDER BY d.created_at DESC
             ");
             $stmt->execute();
@@ -126,6 +132,15 @@ switch ($method) {
             echo json_encode(['error' => sharePointUrlRequirement()]);
             exit;
         }
+
+        // Everything the document is filed under must be accessible to the user
+        if ($meetingId) {
+            requireMeetingAccess($meetingId);
+        }
+        if ($agendaItemId) {
+            requireRecordAccess('agenda_items', $agendaItemId);
+        }
+        requireMeetingTypeAccess($meetingTypeId);
 
         // Get meeting's meeting type if not provided
         if (!$meetingTypeId && $meetingId) {
@@ -191,10 +206,17 @@ switch ($method) {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        if (!canAccessDocument($db, $id)) {
+            denyMeetingTypeAccess();
+        }
         
         $updates = [];
         $params = [];
         
+        if (!empty($data['agenda_item_id']) && is_scalar($data['agenda_item_id'])) {
+            requireRecordAccess('agenda_items', (int)$data['agenda_item_id']);
+        }
+
         $fields = ['title', 'description', 'document_type', 'agenda_item_id'];
         foreach ($fields as $field) {
             if (isset($data[$field])) {
@@ -257,6 +279,9 @@ switch ($method) {
             http_response_code(400);
             echo json_encode(['error' => 'ID is required']);
             exit;
+        }
+        if (!canAccessDocument($db, $id)) {
+            denyMeetingTypeAccess();
         }
         
         $stmt = $db->prepare("DELETE FROM documents WHERE id = ?");

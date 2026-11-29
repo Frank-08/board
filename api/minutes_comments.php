@@ -56,6 +56,22 @@ if (in_array($method, ['POST', 'PUT', 'DELETE'])) {
     }
 }
 
+// Meeting type access: every record the request names must belong to one
+// of the user's meeting types
+$scopeIds = $method === 'GET' ? $_GET : (json_decode(file_get_contents('php://input'), true) ?: []);
+if (!empty($scopeIds['id'])) {
+    requireRecordAccess('minutes_agenda_comments', (int)$scopeIds['id']);
+}
+if (!empty($scopeIds['minutes_id'])) {
+    requireRecordAccess('minutes', (int)$scopeIds['minutes_id']);
+}
+if (!empty($scopeIds['meeting_id'])) {
+    requireMeetingAccess((int)$scopeIds['meeting_id']);
+}
+if (!empty($scopeIds['agenda_item_id'])) {
+    requireRecordAccess('agenda_items', (int)$scopeIds['agenda_item_id']);
+}
+
 switch ($method) {
     case 'GET':
         if (isset($_GET['minutes_id'])) {
@@ -119,6 +135,15 @@ switch ($method) {
         if (!$minutesId || !$agendaItemId || empty($comment)) {
             http_response_code(400);
             echo json_encode(['error' => 'minutes_id (or meeting_id), agenda_item_id, and comment are required']);
+            exit;
+        }
+
+        // The agenda item must be on the same meeting as the minutes
+        $stmt = $db->prepare("SELECT 1 FROM minutes mi JOIN agenda_items ai ON ai.meeting_id = mi.meeting_id WHERE mi.id = ? AND ai.id = ?");
+        $stmt->execute([$minutesId, $agendaItemId]);
+        if (!$stmt->fetchColumn()) {
+            http_response_code(400);
+            echo json_encode(['error' => 'agenda_item_id does not belong to this meeting']);
             exit;
         }
         

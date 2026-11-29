@@ -87,7 +87,7 @@ function fetchSubmission(PDO $db, int $id) {
         LEFT JOIN board_members bm ON s.submitter_member_id = bm.id
         LEFT JOIN users ru ON s.reviewed_by = ru.id
         LEFT JOIN agenda_items ai ON s.agenda_item_id = ai.id
-        WHERE s.id = ?
+        WHERE s.id = ? AND " . meetingTypeScopeSql('m.meeting_type_id') . "
     ");
     $stmt->execute([$id]);
     return withSubmissionVersion($stmt->fetch());
@@ -237,6 +237,7 @@ switch ($method) {
                 FROM meetings m
                 JOIN meeting_types mt ON m.meeting_type_id = mt.id
                 WHERE m.status = 'Scheduled' AND m.scheduled_date > NOW()
+                  AND " . meetingTypeScopeSql('m.meeting_type_id') . "
                 ORDER BY m.scheduled_date ASC
             ");
             $stmt->execute();
@@ -248,7 +249,8 @@ switch ($method) {
             }
             echo json_encode($submission);
         } else {
-            $where = [];
+            // Users limited to some meeting types only see those
+            $where = [meetingTypeScopeSql('m.meeting_type_id')];
             $params = [];
             if (!$canReview || !empty($_GET['mine'])) {
                 $where[] = 's.submitted_by = ?';
@@ -291,6 +293,7 @@ switch ($method) {
         }
 
         $meetingId = (int)($data['meeting_id'] ?? 0);
+        requireMeetingAccess($meetingId);
         if (!$meetingId || !isMeetingOpenForSubmissions($db, $meetingId)) {
             sendError(400, 'That meeting is not open for agenda submissions');
         }

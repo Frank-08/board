@@ -17,6 +17,13 @@ if (!$documentId) {
 }
 
 $db = getDBConnection();
+
+// Documents of meeting types the user can't access look like missing ones
+if (!canAccessDocument($db, $documentId)) {
+    http_response_code(404);
+    die('Document not found');
+}
+
 $stmt = $db->prepare("SELECT sharepoint_url, title FROM documents WHERE id = ?");
 $stmt->execute([$documentId]);
 $document = $stmt->fetch();

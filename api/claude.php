@@ -94,7 +94,7 @@ function suggestCategories(PDO $db, array $ids): array {
         JOIN meetings m ON r.meeting_id = m.id
         JOIN meeting_types mt ON m.meeting_type_id = mt.id
         LEFT JOIN agenda_items ai ON r.agenda_item_id = ai.id
-        WHERE r.id IN ($placeholders)
+        WHERE r.id IN ($placeholders) AND " . meetingTypeScopeSql('m.meeting_type_id') . "
     ");
     $stmt->execute($ids);
     $targets = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -107,12 +107,14 @@ function suggestCategories(PDO $db, array $ids): array {
     $categories = $db->query("
         SELECT category, COUNT(*) AS uses FROM resolutions
         WHERE category IS NOT NULL AND category <> ''
+          AND " . meetingScopeSql('meeting_id') . "
         GROUP BY category ORDER BY uses DESC, category ASC
     ")->fetchAll(PDO::FETCH_ASSOC);
     $stmt = $db->prepare("
         SELECT r.category, r.title, LEFT(r.description, 200) AS description
         FROM resolutions r
         WHERE r.category IS NOT NULL AND r.category <> '' AND r.id NOT IN ($placeholders)
+          AND " . meetingScopeSql('r.meeting_id') . "
         ORDER BY r.updated_at DESC
         LIMIT " . CLAUDE_CATEGORY_EXAMPLES
     );
@@ -185,6 +187,7 @@ TXT;
  * resolutions, skipping ones that are already recorded.
  */
 function suggestActionItems(PDO $db, int $meetingId): array {
+    requireMeetingAccess($meetingId);
     $stmt = $db->prepare("
         SELECT m.id, m.title, m.scheduled_date, m.meeting_type_id, mt.name AS meeting_type
         FROM meetings m JOIN meeting_types mt ON m.meeting_type_id = mt.id

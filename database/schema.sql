@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS users (
     is_active BOOLEAN DEFAULT TRUE,
     session_version INT NOT NULL DEFAULT 0,
     must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
+    restrict_meeting_types BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Limited to the meeting types in user_meeting_types',
     two_factor_secret VARCHAR(255) NULL DEFAULT NULL,
     two_factor_enabled BOOLEAN DEFAULT FALSE,
     two_factor_backup_codes TEXT NULL DEFAULT NULL COMMENT 'JSON array of hashed backup codes',
@@ -282,6 +283,19 @@ CREATE TABLE IF NOT EXISTS api_keys (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     UNIQUE KEY unique_key_hash (key_hash),
     INDEX idx_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Meeting types a user is limited to, when users.restrict_meeting_types is
+-- set (see allowedMeetingTypeIds() in config/auth.php). Admins are never
+-- limited.
+CREATE TABLE IF NOT EXISTS user_meeting_types (
+    user_id INT NOT NULL,
+    meeting_type_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, meeting_type_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (meeting_type_id) REFERENCES meeting_types(id) ON DELETE CASCADE,
+    INDEX idx_meeting_type (meeting_type_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Table for action items arising from a meeting (tracked after the meeting:

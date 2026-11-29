@@ -29,6 +29,7 @@ switch ($method) {
     case 'GET':
         if (isset($_GET['id'])) {
             $id = (int)$_GET['id'];
+            requireRecordAccess('agenda_items', $id);
             $stmt = $db->prepare("SELECT ai.* FROM agenda_items ai WHERE ai.id = ?");
             $stmt->execute([$id]);
             $item = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -46,6 +47,7 @@ switch ($method) {
             echo json_encode($items[0]);
         } elseif (isset($_GET['meeting_id'])) {
             $meetingId = (int)$_GET['meeting_id'];
+            requireMeetingAccess($meetingId);
             $stmt = $db->prepare("
                 SELECT ai.*
                 FROM agenda_items ai
@@ -77,6 +79,7 @@ switch ($method) {
                 echo json_encode(['error' => 'meeting_id and order are required']);
                 exit;
             }
+            requireMeetingAccess($meetingId);
             
             // Get meeting date and shortcode for item number format
             $stmt = $db->prepare("
@@ -275,6 +278,7 @@ switch ($method) {
             echo json_encode(['error' => 'meeting_id and title are required']);
             exit;
         }
+        requireMeetingAccess($meetingId);
         
         // Get meeting date and shortcode for item number format
         $stmt = $db->prepare("
@@ -408,6 +412,7 @@ switch ($method) {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('agenda_items', $id);
 
         // Block edits once the meeting's minutes are approved
         $lockStmt = $db->prepare("SELECT meeting_id FROM agenda_items WHERE id = ?");
@@ -550,6 +555,7 @@ switch ($method) {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('agenda_items', $id);
         
         $stmt = $db->prepare("SELECT meeting_id FROM agenda_items WHERE id = ?");
         $stmt->execute([$id]);

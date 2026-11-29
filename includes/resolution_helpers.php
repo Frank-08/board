@@ -194,7 +194,8 @@ function readResolutionRegisterFilters(array $input): array {
  * q (text search over number, title, description).
  */
 function fetchResolutionRegister(PDO $db, array $filters): array {
-    $where = [];
+    // Users limited to some meeting types only see those
+    $where = [meetingTypeScopeSql('m.meeting_type_id')];
     $params = [];
 
     if (!empty($filters['meeting_type_id'])) {
@@ -259,6 +260,7 @@ function fetchResolutionCategories(PDO $db): array {
     $stmt = $db->query("
         SELECT DISTINCT category FROM resolutions
         WHERE category IS NOT NULL AND category <> ''
+          AND " . meetingScopeSql('meeting_id') . "
         ORDER BY category ASC
     ");
     return $stmt->fetchAll(PDO::FETCH_COLUMN);

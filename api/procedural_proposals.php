@@ -63,6 +63,7 @@ try {
     case 'GET':
         if (isset($_GET['id'])) {
             $id = (int)$_GET['id'];
+            requireRecordAccess('procedural_proposals', $id);
             $stmt = $db->prepare("SELECT * FROM procedural_proposals WHERE id = ?");
             $stmt->execute([$id]);
             $proposal = $stmt->fetch();
@@ -78,6 +79,7 @@ try {
             echo json_encode($proposal);
         } elseif (isset($_GET['meeting_id'])) {
             $meetingId = (int)$_GET['meeting_id'];
+            requireMeetingAccess($meetingId);
             $stmt = $db->prepare("
                 SELECT pp.*,
                     proposer.first_name AS proposed_by_first_name, proposer.last_name AS proposed_by_last_name,
@@ -109,6 +111,7 @@ try {
             echo json_encode(['error' => 'meeting_id and proposal_type are required']);
             exit;
         }
+        requireMeetingAccess($meetingId);
 
         if (!in_array($proposalType, PROPOSAL_TYPES, true)) {
             ob_end_clean();
@@ -210,6 +213,7 @@ try {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('procedural_proposals', $id);
 
         $stmt = $db->prepare("SELECT meeting_id FROM procedural_proposals WHERE id = ?");
         $stmt->execute([$id]);
@@ -225,6 +229,20 @@ try {
             http_response_code(409);
             echo json_encode(['error' => 'Procedural proposals cannot be updated after minutes are approved']);
             exit;
+        }
+
+        // Linked agenda item / resolution must be on the proposal's own meeting
+        foreach (['agenda_item_id' => 'agenda_items', 'resolution_id' => 'resolutions'] as $field => $table) {
+            if (!empty($data[$field])) {
+                $stmt = $db->prepare("SELECT meeting_id FROM $table WHERE id = ?");
+                $stmt->execute([(int)$data[$field]]);
+                if ((int)$stmt->fetchColumn() !== (int)$proposal['meeting_id']) {
+                    ob_end_clean();
+                    http_response_code(400);
+                    echo json_encode(['error' => "Invalid $field or it does not belong to meeting"]);
+                    exit;
+                }
+            }
         }
 
         if (isset($data['proposal_type']) && !in_array($data['proposal_type'], PROPOSAL_TYPES, true)) {
@@ -289,6 +307,7 @@ try {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('procedural_proposals', $id);
 
         $stmt = $db->prepare("SELECT meeting_id FROM procedural_proposals WHERE id = ?");
         $stmt->execute([$id]);

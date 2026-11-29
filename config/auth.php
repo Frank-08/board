@@ -541,6 +541,190 @@ function canUseClaude(): bool {
     return $username !== '' && in_array($username, $allowed, true);
 }
 
+/*
+ * Meeting type access
+ * -------------------
+ * A user can be limited to some meeting types (users.restrict_meeting_types
+ * plus their rows in user_meeting_types). Their role still decides what they
+ * may do; this decides which meeting types they can do it in: meetings and
+ * everything hanging off a meeting (agenda, attendance, minutes, resolutions,
+ * procedural proposals, documents, action items, submissions) are hidden and
+ * read-only-404 for other types. Admins are never limited, so they cannot
+ * lock themselves out of managing it. Every endpoint that returns or changes
+ * meeting data must go through these helpers.
+ */
+
+/**
+ * The meeting type ids the current user may access, or null for all.
+ * A restricted user with no rows gets an empty array (sees nothing), so
+ * deleting their last meeting type never silently widens their access.
+ *
+ * @return int[]|null
+ */
+function allowedMeetingTypeIds(): ?array {
+    static $cache = [];
+    $user = getCurrentUser();
+    if (!$user) {
+        return [];
+    }
+    $userId = (int)$user['id'];
+    if (array_key_exists($userId, $cache)) {
+        return $cache[$userId];
+    }
+    if (ucfirst(strtolower(getCurrentRole())) === 'Admin') {
+        return $cache[$userId] = null;
+    }
+    try {
+        $db = getDBConnection();
+        $stmt = $db->prepare("SELECT restrict_meeting_types FROM users WHERE id = ?");
+        $stmt->execute([$userId]);
+        if (empty($stmt->fetchColumn())) {
+            return $cache[$userId] = null;
+        }
+        $stmt = $db->prepare("SELECT meeting_type_id FROM user_meeting_types WHERE user_id = ?");
+        $stmt->execute([$userId]);
+        return $cache[$userId] = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    } catch (PDOException $e) {
+        // Without the migration no restriction can have been configured.
+        error_log('Meeting type restriction lookup failed (run database/migration_add_user_meeting_types.sql?): ' . $e->getMessage());
+        return $cache[$userId] = null;
+    }
+}
+
+/**
+ * Whether the current user is limited to some meeting types.
+ */
+function hasMeetingTypeRestriction(): bool {
+    return allowedMeetingTypeIds() !== null;
+}
+
+/**
+ * Whether the current user may access a meeting type. A null type (e.g. a
+ * document not filed under any meeting type) is open to everyone.
+ */
+function canAccessMeetingType($meetingTypeId): bool {
+    $allowed = allowedMeetingTypeIds();
+    if ($allowed === null || $meetingTypeId === null) {
+        return true;
+    }
+    return in_array((int)$meetingTypeId, $allowed, true);
+}
+
+/**
+ * SQL condition limiting a meeting_type_id column to the current user's
+ * meeting types, for use in a WHERE clause ("1=1" when unrestricted).
+ * $column is always a literal from the calling code, never request input;
+ * the ids are integers from the database, so they are inlined.
+ *
+ * @param string $column e.g. 'm.meeting_type_id'
+ * @param bool $allowNull Also match rows where the column is NULL
+ */
+function meetingTypeScopeSql(string $column, bool $allowNull = false): string {
+    $allowed = allowedMeetingTypeIds();
+    if ($allowed === null) {
+        return '1=1';
+    }
+    $in = $allowed ? $column . ' IN (' . implode(',', array_map('intval', $allowed)) . ')' : '1=0';
+    return $allowNull ? "($column IS NULL OR $in)" : $in;
+}
+
+/**
+ * SQL condition limiting a meeting_id column to meetings of the current
+ * user's meeting types ("1=1" when unrestricted).
+ *
+ * @param string $column e.g. 'r.meeting_id'
+ * @param bool $allowNull Also match rows where the column is NULL
+ */
+function meetingScopeSql(string $column, bool $allowNull = false): string {
+    if (allowedMeetingTypeIds() === null) {
+        return '1=1';
+    }
+    $in = "$column IN (SELECT id FROM meetings WHERE " . meetingTypeScopeSql('meeting_type_id') . ")";
+    return $allowNull ? "($column IS NULL OR $in)" : $in;
+}
+
+/**
+ * How to find the meeting type of a record, per table. Each query takes the
+ * record id and returns its meeting type id.
+ */
+const MEETING_TYPE_LOOKUPS = [
+    'meetings' => 'SELECT meeting_type_id FROM meetings WHERE id = ?',
+    'agenda_items' => 'SELECT m.meeting_type_id FROM agenda_items x JOIN meetings m ON m.id = x.meeting_id WHERE x.id = ?',
+    'meeting_attendees' => 'SELECT m.meeting_type_id FROM meeting_attendees x JOIN meetings m ON m.id = x.meeting_id WHERE x.id = ?',
+    'minutes' => 'SELECT m.meeting_type_id FROM minutes x JOIN meetings m ON m.id = x.meeting_id WHERE x.id = ?',
+    'resolutions' => 'SELECT m.meeting_type_id FROM resolutions x JOIN meetings m ON m.id = x.meeting_id WHERE x.id = ?',
+    'procedural_proposals' => 'SELECT m.meeting_type_id FROM procedural_proposals x JOIN meetings m ON m.id = x.meeting_id WHERE x.id = ?',
+    'action_items' => 'SELECT m.meeting_type_id FROM action_items x JOIN meetings m ON m.id = x.meeting_id WHERE x.id = ?',
+    'agenda_submissions' => 'SELECT m.meeting_type_id FROM agenda_submissions x JOIN meetings m ON m.id = x.meeting_id WHERE x.id = ?',
+    'agenda_item_departures' => 'SELECT m.meeting_type_id FROM agenda_item_departures x JOIN agenda_items ai ON ai.id = x.agenda_item_id JOIN meetings m ON m.id = ai.meeting_id WHERE x.id = ?',
+    'minutes_agenda_comments' => 'SELECT m.meeting_type_id FROM minutes_agenda_comments x JOIN minutes mi ON mi.id = x.minutes_id JOIN meetings m ON m.id = mi.meeting_id WHERE x.id = ?',
+    'resolution_amendments' => 'SELECT m.meeting_type_id FROM resolution_amendments x JOIN resolutions r ON r.id = x.resolution_id JOIN meetings m ON m.id = r.meeting_id WHERE x.id = ?',
+    'agenda_templates' => 'SELECT meeting_type_id FROM agenda_templates WHERE id = ?',
+];
+
+/**
+ * Whether the current user may access a record of a meeting-scoped table.
+ * A record that does not exist counts as accessible, so the caller's own
+ * "not found" handling still runs.
+ *
+ * @param string $table A key of MEETING_TYPE_LOOKUPS
+ */
+function canAccessRecord(string $table, int $id): bool {
+    if (allowedMeetingTypeIds() === null) {
+        return true;
+    }
+    if (!isset(MEETING_TYPE_LOOKUPS[$table])) {
+        throw new InvalidArgumentException("No meeting type lookup for $table");
+    }
+    $stmt = getDBConnection()->prepare(MEETING_TYPE_LOOKUPS[$table]);
+    $stmt->execute([$id]);
+    $typeId = $stmt->fetchColumn();
+    return $typeId === false || canAccessMeetingType($typeId);
+}
+
+/**
+ * Stop the request with 404 when the current user may not access a record
+ * (a meeting of another meeting type, or anything belonging to one). It is
+ * a 404, not a 403, so other meeting types' ids do not leak.
+ *
+ * @param string $table A key of MEETING_TYPE_LOOKUPS
+ * @param bool $json JSON body (api/) or plain text (export/ pages)
+ */
+function requireRecordAccess(string $table, int $id, bool $json = true): void {
+    if (!canAccessRecord($table, $id)) {
+        denyMeetingTypeAccess($json);
+    }
+}
+
+/**
+ * requireRecordAccess() for a meeting id.
+ */
+function requireMeetingAccess(int $meetingId, bool $json = true): void {
+    requireRecordAccess('meetings', $meetingId, $json);
+}
+
+/**
+ * Stop the request with 404 unless the current user may access the
+ * meeting type (e.g. creating a meeting or template under it).
+ */
+function requireMeetingTypeAccess($meetingTypeId, bool $json = true): void {
+    if (!canAccessMeetingType($meetingTypeId)) {
+        denyMeetingTypeAccess($json);
+    }
+}
+
+function denyMeetingTypeAccess(bool $json = true): void {
+    http_response_code(404);
+    if ($json) {
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'Not found', 'message' => 'Not found', 'code' => 'NOT_FOUND']);
+    } else {
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Not found.';
+    }
+    exit;
+}
+
 /**
  * Require user to be logged in, redirect to login if not
  * For use in frontend pages

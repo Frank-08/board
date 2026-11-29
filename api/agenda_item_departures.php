@@ -31,6 +31,19 @@ function minutesAreApprovedForDeparture($db, $meetingId) {
     return $minutes && $minutes['status'] === 'Approved';
 }
 
+// Meeting type access: every record the request names must belong to one
+// of the user's meeting types
+$scopeIds = $method === 'GET' ? $_GET : (json_decode(file_get_contents('php://input'), true) ?: []);
+if (!empty($scopeIds['id'])) {
+    requireRecordAccess('agenda_item_departures', (int)$scopeIds['id']);
+}
+if (!empty($scopeIds['agenda_item_id'])) {
+    requireRecordAccess('agenda_items', (int)$scopeIds['agenda_item_id']);
+}
+if (!empty($scopeIds['meeting_id'])) {
+    requireMeetingAccess((int)$scopeIds['meeting_id']);
+}
+
 switch ($method) {
     case 'GET':
         if (isset($_GET['id'])) {

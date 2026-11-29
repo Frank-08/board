@@ -42,6 +42,7 @@ switch ($method) {
     case 'GET':
         if (isset($_GET['id'])) {
             $id = (int)$_GET['id'];
+            requireRecordAccess('minutes', $id);
             $stmt = $db->prepare("
                 SELECT m.*, 
                     pb.first_name as prepared_first_name, pb.last_name as prepared_last_name,
@@ -63,6 +64,7 @@ switch ($method) {
             echo json_encode($minutes);
         } elseif (isset($_GET['meeting_id'])) {
             $meetingId = (int)$_GET['meeting_id'];
+            requireMeetingAccess($meetingId);
             $stmt = $db->prepare("
                 SELECT m.*, 
                     pb.first_name as prepared_first_name, pb.last_name as prepared_last_name,
@@ -105,6 +107,7 @@ switch ($method) {
             echo json_encode(['error' => 'meeting_id is required']);
             exit;
         }
+        requireMeetingAccess($meetingId);
         if ($draftOnly && ($data['status'] ?? 'Draft') !== 'Draft') {
             rejectDraftOnly('You can only create minutes as Draft');
         }
@@ -151,6 +154,7 @@ switch ($method) {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('minutes', $id);
         
         if ($draftOnly) {
             $stmt = $db->prepare("SELECT status FROM minutes WHERE id = ?");
@@ -266,6 +270,7 @@ switch ($method) {
             echo json_encode(['error' => 'ID is required']);
             exit;
         }
+        requireRecordAccess('minutes', $id);
         
         $stmt = $db->prepare("DELETE FROM minutes WHERE id = ?");
         $stmt->execute([$id]);
