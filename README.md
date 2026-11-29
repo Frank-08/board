@@ -13,7 +13,7 @@ A comprehensive LAMP (Linux, Apache, MySQL, PHP) stack application for managing 
   - Create and manage meeting agendas with items, presenters, and duration
   - **Agenda Templates**: Define default agenda items per meeting type that auto-populate new meetings
   - **Drag-and-drop reordering**: Reorder agenda items by dragging or using up/down arrow buttons
-  - **Automatic item numbering**: Items are automatically numbered in YY.MM.SEQ format
+  - **Automatic item numbering**: Items are automatically numbered `SHORTCODE.YY.MM.NN` (or `YY.MM.NN` when the meeting type has no shortcode)
   - **Document links**: Link SharePoint documents to agenda items
 - **Attendees**: Track meeting attendance and participation
 - **Minutes**: Create, review, and approve meeting minutes
@@ -33,7 +33,7 @@ A comprehensive LAMP (Linux, Apache, MySQL, PHP) stack application for managing 
 - Linux operating system
 - Apache web server (2.4+)
 - MySQL/MariaDB (5.7+ or 10.2+)
-- PHP (7.4+ or 8.0+)
+- PHP 8.0+ (tested on 8.3; the code uses PHP 8 functions such as `str_contains()`)
 - PHP extensions: PDO, PDO_MySQL, JSON
 
 ## Installation
@@ -352,7 +352,7 @@ board/
   - Organize meeting agendas with items, presenters, and time allocations
   - **Agenda Templates**: Define default agenda items per meeting type for quick meeting setup
   - Drag-and-drop or button-based reordering of agenda items
-  - Automatic item numbering (YY.MM.SEQ format)
+  - Automatic item numbering (`SHORTCODE.YY.MM.NN`, or `YY.MM.NN` without a shortcode)
   - SharePoint document links on agenda items
 - **Minutes Management**: 
   - Create, review, approve, and publish meeting minutes
