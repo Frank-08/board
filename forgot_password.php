@@ -1,3 +1,42 @@
+<?php
+// All request handling runs before any HTML is sent, so header()
+// redirects, session_regenerate_id() and the security headers work
+// whatever output_buffering is set to.
+require_once __DIR__ . '/config/auth.php';
+
+$error = '';
+$success = '';
+
+// If already logged in, redirect
+if (isLoggedIn()) {
+    header('Location: index.php');
+    exit;
+}
+
+// Handle form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $email = trim($_POST['email'] ?? '');
+    $csrfToken = $_POST['csrf_token'] ?? '';
+
+    if (!verifyCsrfToken($csrfToken)) {
+        $error = 'Invalid request. Please try again.';
+    } elseif (empty($email)) {
+        $error = 'Please enter your email address.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = 'Please enter a valid email address.';
+    } else {
+        $result = requestPasswordReset($email);
+
+        if ($result['success']) {
+            $success = $result['message'];
+        } else {
+            $error = $result['message'];
+        }
+    }
+}
+
+$csrfToken = generateCsrfToken();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -127,42 +166,6 @@
                 <p>Reset your password</p>
             </div>
             
-            <?php
-            require_once __DIR__ . '/config/auth.php';
-            
-            $error = '';
-            $success = '';
-            
-            // If already logged in, redirect
-            if (isLoggedIn()) {
-                header('Location: index.php');
-                exit;
-            }
-            
-            // Handle form submission
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                $email = trim($_POST['email'] ?? '');
-                $csrfToken = $_POST['csrf_token'] ?? '';
-                
-                if (!verifyCsrfToken($csrfToken)) {
-                    $error = 'Invalid request. Please try again.';
-                } elseif (empty($email)) {
-                    $error = 'Please enter your email address.';
-                } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    $error = 'Please enter a valid email address.';
-                } else {
-                    $result = requestPasswordReset($email);
-                    
-                    if ($result['success']) {
-                        $success = $result['message'];
-                    } else {
-                        $error = $result['message'];
-                    }
-                }
-            }
-            
-            $csrfToken = generateCsrfToken();
-            ?>
             
             <?php if ($error): ?>
                 <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>

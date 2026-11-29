@@ -1,0 +1,70 @@
+name: Deploy over SSH
+description: >-
+  Checks out the tested commit in a git checkout on the server, syncs it into
+  the docroot with scripts/deploy.sh (strict: stops if a migration/config
+  change is pending), then checks the site answers.
+inputs:
+  ssh-key: { description: Private key of the deploy user, required: true }
+  known-hosts: { description: "ssh-keyscan line(s) for the server", required: true }
+  ssh-target: { description: "user@host (SSH on port 22)", required: true }
+  checkout-dir: { description: Git checkout of this repo on the server, required: true }
+  live-dir: { description: Docroot deploy.sh syncs into, required: true }
+  site-url: { description: "Public URL of the site, for the smoke check (empty = skip it)", required: false, default: "" }
+  cf-access-client-id: { description: Cloudflare Access service token id, if the site is behind Access, required: false, default: "" }
+  cf-access-client-secret: { description: Cloudflare Access service token secret, required: false, default: "" }
+runs:
+  using: composite
+  steps:
+    - name: Set up SSH
+      shell: bash
+      env:
+        SSH_KEY: ${{ inputs.ssh-key }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+      run: |
+        install -d -m 700 ~/.ssh
+        printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+        printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+    - name: Sync tested commit to the server
+      shell: bash
+      env:
+        TARGET: ${{ inputs.ssh-target }}
+        CHECKOUT: ${{ inputs.checkout-dir }}
+        LIVE: ${{ inputs.live-dir }}
+        SHA: ${{ github.sha }}
+      run: |
+        ssh -i ~/.ssh/id_deploy -o BatchMode=yes "$TARGET" bash -s -- "$CHECKOUT" "$LIVE" "$SHA" <<'REMOTE'
+        set -euo pipefail
+        CHECKOUT="$1"; LIVE="$2"; SHA="$3"
+        cd "$CHECKOUT"
+        # Staging and production share this checkout on one server: never
+        # let two deploys move it at the same time.
+        exec 9> "$(git rev-parse --git-dir)/deploy.lock"
+        flock --timeout 600 9
+        git fetch --quiet origin
+        git checkout --quiet --detach "$SHA"
+        echo "Deploying $(git log -1 --format='%h %s') to $LIVE"
+        DEPLOY_STRICT=1 scripts/deploy.sh "$LIVE" --apply
+        REMOTE
+    - name: Smoke check
+      shell: bash
+      env:
+        SITE_URL: ${{ inputs.site-url }}
+        CF_ID: ${{ inputs.cf-access-client-id }}
+        CF_SECRET: ${{ inputs.cf-access-client-secret }}
+      run: |
+        if [ -z "$SITE_URL" ]; then
+          echo "No SITE_URL set - smoke check skipped."
+          exit 0
+        fi
+        auth=()
+        if [ -n "$CF_ID" ]; then
+          auth=(-H "CF-Access-Client-Id: $CF_ID" -H "CF-Access-Client-Secret: $CF_SECRET")
+        fi
+        for page in login.php api/whoami.php; do
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${auth[@]}" "${SITE_URL%/}/$page")
+          echo "$page -> $code"
+          case "$page:$code" in
+            login.php:200|api/whoami.php:401) ;;
+            *) echo "::error::$page returned $code"; exit 1 ;;
+          esac
+        done

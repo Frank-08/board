@@ -1,3 +1,111 @@
+<?php
+// All request handling runs before any HTML is sent, so header()
+// redirects, session_regenerate_id() and the security headers work
+// whatever output_buffering is set to.
+require_once __DIR__ . '/config/auth.php';
+
+$error = '';
+$success = '';
+$token = $_GET['token'] ?? $_POST['token'] ?? '';
+$validToken = false;
+
+// If already logged in, redirect
+if (isLoggedIn()) {
+    header('Location: index.php');
+    exit;
+}
+
+// Handle form submission first
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $postToken = trim($_POST['token'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $confirmPassword = $_POST['confirm_password'] ?? '';
+    $csrfToken = $_POST['csrf_token'] ?? '';
+
+    // Use POST token if available, otherwise keep GET token
+    if (!empty($postToken)) {
+        $token = $postToken;
+    }
+
+    // Validate CSRF token first (use password reset specific CSRF if token is available)
+    $csrfValid = false;
+    if (!empty($token)) {
+        // Use password reset specific CSRF verification
+        $csrfValid = verifyPasswordResetCsrfToken($csrfToken, $token);
+    }
+
+    // Fallback to regular CSRF if password reset CSRF fails
+    if (!$csrfValid) {
+        $csrfValid = verifyCsrfToken($csrfToken);
+    }
+
+    if (!$csrfValid) {
+        error_log('Password reset form rejected: CSRF check failed (form older than ~2 hours, or CSRF_SECRET changed) from ' . clientIp());
+        $error = 'This form has expired. Please enter your new password again.';
+        // Still validate the reset token so form can be shown again
+        if (!empty($token)) {
+            $user = validatePasswordResetToken($token);
+            if ($user) {
+                $validToken = true;
+            }
+        }
+    } elseif (empty($token)) {
+        $error = 'Invalid reset link. Please request a new password reset.';
+    } elseif (empty($password) || empty($confirmPassword)) {
+        $error = 'Please enter and confirm your new password.';
+        // Token is valid, show form again
+        $validToken = true;
+    } elseif (strlen($password) < PASSWORD_MIN_LENGTH) {
+        $error = 'Password must be at least 12 characters long.';
+        // Token is valid, show form again
+        $validToken = true;
+    } elseif ($password !== $confirmPassword) {
+        $error = 'Passwords do not match.';
+        // Token is valid, show form again
+        $validToken = true;
+    } else {
+        // Validate token before resetting password
+        $user = validatePasswordResetToken($token);
+        if (!$user) {
+            error_log('Password reset form rejected: reset link invalid, already used or expired, from ' . clientIp());
+            $error = 'Invalid or expired password reset token. Please request a new password reset.';
+        } else {
+            $result = resetPassword($token, $password);
+
+            if ($result['success']) {
+                error_log("Password reset completed for username '{$user['username']}' from " . clientIp());
+                $success = $result['message'] . " Your username is: {$user['username']}";
+                $validToken = false; // Hide form after success
+            } else {
+                error_log("Password reset rejected for username '{$user['username']}': {$result['message']}");
+                $error = $result['message'];
+                $validToken = true; // let them try another password
+            }
+        }
+    }
+}
+
+// Validate token for display (only if not POST or if POST failed and token not already validated)
+if (!$validToken && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($error))) {
+    if (empty($token)) {
+        if (empty($error)) {
+            $error = 'Invalid reset link. Please request a new password reset.';
+        }
+    } else {
+        $user = validatePasswordResetToken($token);
+        if ($user) {
+            $validToken = true;
+        } else {
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                error_log('Password reset link opened but invalid, already used or expired, from ' . clientIp());
+            }
+            if (empty($error)) {
+                $error = 'Invalid or expired password reset token. Please request a new password reset.';
+            }
+        }
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -206,111 +314,6 @@
                 <p>Set your new password</p>
             </div>
             
-            <?php
-            require_once __DIR__ . '/config/auth.php';
-            
-            $error = '';
-            $success = '';
-            $token = $_GET['token'] ?? $_POST['token'] ?? '';
-            $validToken = false;
-            
-            // If already logged in, redirect
-            if (isLoggedIn()) {
-                header('Location: index.php');
-                exit;
-            }
-            
-            // Handle form submission first
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                $postToken = trim($_POST['token'] ?? '');
-                $password = $_POST['password'] ?? '';
-                $confirmPassword = $_POST['confirm_password'] ?? '';
-                $csrfToken = $_POST['csrf_token'] ?? '';
-                
-                // Use POST token if available, otherwise keep GET token
-                if (!empty($postToken)) {
-                    $token = $postToken;
-                }
-                
-                // Validate CSRF token first (use password reset specific CSRF if token is available)
-                $csrfValid = false;
-                if (!empty($token)) {
-                    // Use password reset specific CSRF verification
-                    $csrfValid = verifyPasswordResetCsrfToken($csrfToken, $token);
-                }
-                
-                // Fallback to regular CSRF if password reset CSRF fails
-                if (!$csrfValid) {
-                    $csrfValid = verifyCsrfToken($csrfToken);
-                }
-                
-                if (!$csrfValid) {
-                    error_log('Password reset form rejected: CSRF check failed (form older than ~2 hours, or CSRF_SECRET changed) from ' . clientIp());
-                    $error = 'This form has expired. Please enter your new password again.';
-                    // Still validate the reset token so form can be shown again
-                    if (!empty($token)) {
-                        $user = validatePasswordResetToken($token);
-                        if ($user) {
-                            $validToken = true;
-                        }
-                    }
-                } elseif (empty($token)) {
-                    $error = 'Invalid reset link. Please request a new password reset.';
-                } elseif (empty($password) || empty($confirmPassword)) {
-                    $error = 'Please enter and confirm your new password.';
-                    // Token is valid, show form again
-                    $validToken = true;
-                } elseif (strlen($password) < PASSWORD_MIN_LENGTH) {
-                    $error = 'Password must be at least 12 characters long.';
-                    // Token is valid, show form again
-                    $validToken = true;
-                } elseif ($password !== $confirmPassword) {
-                    $error = 'Passwords do not match.';
-                    // Token is valid, show form again
-                    $validToken = true;
-                } else {
-                    // Validate token before resetting password
-                    $user = validatePasswordResetToken($token);
-                    if (!$user) {
-                        error_log('Password reset form rejected: reset link invalid, already used or expired, from ' . clientIp());
-                        $error = 'Invalid or expired password reset token. Please request a new password reset.';
-                    } else {
-                        $result = resetPassword($token, $password);
-                        
-                        if ($result['success']) {
-                            error_log("Password reset completed for username '{$user['username']}' from " . clientIp());
-                            $success = $result['message'] . " Your username is: {$user['username']}";
-                            $validToken = false; // Hide form after success
-                        } else {
-                            error_log("Password reset rejected for username '{$user['username']}': {$result['message']}");
-                            $error = $result['message'];
-                            $validToken = true; // let them try another password
-                        }
-                    }
-                }
-            }
-            
-            // Validate token for display (only if not POST or if POST failed and token not already validated)
-            if (!$validToken && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($error))) {
-                if (empty($token)) {
-                    if (empty($error)) {
-                        $error = 'Invalid reset link. Please request a new password reset.';
-                    }
-                } else {
-                    $user = validatePasswordResetToken($token);
-                    if ($user) {
-                        $validToken = true;
-                    } else {
-                        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-                            error_log('Password reset link opened but invalid, already used or expired, from ' . clientIp());
-                        }
-                        if (empty($error)) {
-                            $error = 'Invalid or expired password reset token. Please request a new password reset.';
-                        }
-                    }
-                }
-            }
-            ?>
             
             <?php if ($error): ?>
                 <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>

@@ -1,3 +1,63 @@
+<?php
+// All request handling runs before any HTML is sent, so header()
+// redirects, session_regenerate_id() and the security headers work
+// whatever output_buffering is set to.
+require_once __DIR__ . '/config/auth.php';
+require_once __DIR__ . '/config/twofactor.php';
+
+$error = '';
+$redirect = safeRedirectTarget($_GET['redirect'] ?? 'index.php');
+
+// Check if there's a pending login
+if (!isset($_SESSION['pending_user_id'])) {
+    header('Location: login.php?redirect=' . urlencode($redirect));
+    exit;
+}
+
+// Check if pending login is not too old (15 minutes max)
+if (!isset($_SESSION['pending_login_time']) || (time() - $_SESSION['pending_login_time']) > 900) {
+    clearPendingLogin();
+    header('Location: login.php?redirect=' . urlencode($redirect) . '&error=session_expired');
+    exit;
+}
+
+// Handle form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $code = trim($_POST['code'] ?? '');
+    $csrfToken = $_POST['csrf_token'] ?? '';
+
+    if (!verifyCsrfToken($csrfToken)) {
+        $error = 'Invalid request. Please try again.';
+    } elseif (empty($code)) {
+        $error = 'Please enter your 2FA code.';
+    } else {
+        $userId = $_SESSION['pending_user_id'];
+        $result = verifyTwoFactorCode($userId, $code);
+
+        if ($result['success']) {
+            // Complete login
+            if (completeTwoFactorLogin()) {
+                header('Location: ' . $redirect);
+                exit;
+            } else {
+                $error = 'Session expired. Please log in again.';
+            }
+        } else {
+            $error = $result['message'];
+            // Too many wrong codes in this sign-in, or the
+            // account is locked: make them start again
+            $_SESSION['pending_2fa_failures'] = ($_SESSION['pending_2fa_failures'] ?? 0) + 1;
+            if (!empty($result['locked']) || $_SESSION['pending_2fa_failures'] >= TWOFACTOR_MAX_FAILURES_PER_USER) {
+                clearPendingLogin();
+                header('Location: login.php?redirect=' . urlencode($redirect) . '&error=2fa_locked');
+                exit;
+            }
+        }
+    }
+}
+
+$csrfToken = generateCsrfToken();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -121,63 +181,6 @@
                 <p>Enter the 6-digit code from your authenticator app</p>
             </div>
             
-            <?php
-            require_once __DIR__ . '/config/auth.php';
-            require_once __DIR__ . '/config/twofactor.php';
-            
-            $error = '';
-            $redirect = safeRedirectTarget($_GET['redirect'] ?? 'index.php');
-            
-            // Check if there's a pending login
-            if (!isset($_SESSION['pending_user_id'])) {
-                header('Location: login.php?redirect=' . urlencode($redirect));
-                exit;
-            }
-            
-            // Check if pending login is not too old (15 minutes max)
-            if (!isset($_SESSION['pending_login_time']) || (time() - $_SESSION['pending_login_time']) > 900) {
-                clearPendingLogin();
-                header('Location: login.php?redirect=' . urlencode($redirect) . '&error=session_expired');
-                exit;
-            }
-            
-            // Handle form submission
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                $code = trim($_POST['code'] ?? '');
-                $csrfToken = $_POST['csrf_token'] ?? '';
-                
-                if (!verifyCsrfToken($csrfToken)) {
-                    $error = 'Invalid request. Please try again.';
-                } elseif (empty($code)) {
-                    $error = 'Please enter your 2FA code.';
-                } else {
-                    $userId = $_SESSION['pending_user_id'];
-                    $result = verifyTwoFactorCode($userId, $code);
-                    
-                    if ($result['success']) {
-                        // Complete login
-                        if (completeTwoFactorLogin()) {
-                            header('Location: ' . $redirect);
-                            exit;
-                        } else {
-                            $error = 'Session expired. Please log in again.';
-                        }
-                    } else {
-                        $error = $result['message'];
-                        // Too many wrong codes in this sign-in, or the
-                        // account is locked: make them start again
-                        $_SESSION['pending_2fa_failures'] = ($_SESSION['pending_2fa_failures'] ?? 0) + 1;
-                        if (!empty($result['locked']) || $_SESSION['pending_2fa_failures'] >= TWOFACTOR_MAX_FAILURES_PER_USER) {
-                            clearPendingLogin();
-                            header('Location: login.php?redirect=' . urlencode($redirect) . '&error=2fa_locked');
-                            exit;
-                        }
-                    }
-                }
-            }
-            
-            $csrfToken = generateCsrfToken();
-            ?>
             
             <?php if ($error): ?>
                 <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>

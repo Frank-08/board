@@ -1,0 +1,43 @@
+# Local dev/test environment. Never used in production.
+#
+#   docker compose up -d                 # app on http://localhost:8080  (admin / changeme123)
+#   docker compose exec app scripts/test.sh   # run the full test suite inside the container
+#   docker compose down -v               # stop and wipe the databases
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: board
+      MYSQL_PASSWORD: board
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./database:/schema:ro
+      - ./docker/db-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 3s
+      retries: 30
+
+  app:
+    build: docker
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BOARD_DB_HOST: db
+      BOARD_DB_NAME: governance_board
+      BOARD_DB_USER: board
+      BOARD_DB_PASS: board
+      BOARD_BASE_URL: http://localhost:8080
+      BOARD_PASSWORD_BREACH_CHECK: "0"
+      BOARD_TEST_DB_HOST: db
+    volumes:
+      - .:/var/www/html
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  db-data:

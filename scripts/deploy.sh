@@ -11,6 +11,12 @@
 #   scripts/deploy.sh /path/to/togetherincouncil --done      # after applying the config/migration
 #                                                            # warnings by hand: stop repeating them
 #
+# DEPLOY_STRICT=1 (set by the GitHub Actions pipeline): with --apply, stop
+# with exit code 2 BEFORE copying anything if there is a warning - a pending
+# migration or config change, a missing define(), a live-docroot hazard -
+# so new code never goes live ahead of the migration it needs. Apply the
+# warnings by hand on that server, run --done, then re-run the deploy.
+#
 # vendor/ and composer.json/.lock are also left alone: Composer packages are
 # installed in the live folder itself (see README).
 #
@@ -195,6 +201,10 @@ RSYNC_ARGS=(
     --exclude='scripts/'
     --exclude='database/'
     --exclude='.github/'
+    # Dev/test tooling - the test suite must never be web-reachable
+    --exclude='tests/'
+    --exclude='docker/'
+    --exclude='docker-compose.yml'
     --exclude='*.md'
     --exclude='.htaccess'
     --exclude='word macro/'
@@ -244,6 +254,15 @@ check_live_hazards
 # First run with nothing to apply by hand: start tracking from here
 if [ ! -f "$STATE_FILE" ] && [ -z "${DEPLOY_SINCE:-}" ] && [ "$APPLY" = "--apply" ] && [ "$WARNINGS" -eq 0 ]; then
     record_confirmed
+fi
+
+if [ "$APPLY" = "--apply" ] && [ "${DEPLOY_STRICT:-}" = "1" ] && [ "$WARNINGS" -gt 0 ]; then
+    echo "*** DEPLOY_STRICT: $WARNINGS warning(s) above - nothing was copied."
+    echo "*** Apply them by hand on this server (migrations against this site's"
+    echo "*** database, config changes to its config files), then run:"
+    echo "***   $0 $LIVE_DIR --done"
+    echo "*** and re-run the deploy."
+    exit 2
 fi
 
 if [ "$APPLY" = "--apply" ]; then

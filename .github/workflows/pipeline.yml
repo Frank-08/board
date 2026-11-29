@@ -1,0 +1,114 @@
+# Test -> staging -> production.
+#
+# Every pull request and every push runs the tests. A push to main (i.e. a
+# merged PR) that passes is deployed to staging automatically, then waits
+# for a reviewer to approve the "production" environment before going live.
+# Nothing reaches production without passing the tests and staging first.
+#
+# To try a branch on staging BEFORE merging: Actions -> Pipeline -> Run
+# workflow -> pick the branch. It runs the tests, then deploys that branch
+# to staging only. Production is only ever deployed from a push to main.
+#
+# Setup (once): see DEPLOYMENT.md.
+name: Pipeline
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_staging:
+        description: Deploy this branch to staging after the tests pass
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: governance_board_test
+          MYSQL_USER: board_test
+          MYSQL_PASSWORD: board_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_mysql, curl, mbstring
+          # production php.ini: output_buffering on, like the live server
+          ini-file: production
+          tools: composer:v2
+          coverage: none
+      - name: Cache test tools
+        uses: actions/cache@v4
+        with:
+          path: tests/vendor
+          key: phpunit-${{ hashFiles('tests/composer.lock') }}
+      - name: Lint + unit + integration tests
+        run: scripts/test.sh
+      - name: Web server log (on failure)
+        if: failure()
+        run: cat tests/server.log || true
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: test
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_dispatch' && inputs.deploy_staging)
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.SITE_URL }}
+    concurrency: deploy-staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy
+        uses: ./.github/actions/deploy
+        with:
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          ssh-target: ${{ vars.DEPLOY_SSH_TARGET }}
+          checkout-dir: ${{ vars.DEPLOY_CHECKOUT_DIR }}
+          live-dir: ${{ vars.DEPLOY_LIVE_DIR }}
+          site-url: ${{ vars.SITE_URL }}
+          cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+
+  deploy-production:
+    name: Deploy to production
+    needs: deploy-staging
+    # Never from a manual branch deploy - only a merge to main goes live
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Required reviewers on this environment make the job wait for approval
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    concurrency: deploy-production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy
+        uses: ./.github/actions/deploy
+        with:
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          ssh-target: ${{ vars.DEPLOY_SSH_TARGET }}
+          checkout-dir: ${{ vars.DEPLOY_CHECKOUT_DIR }}
+          live-dir: ${{ vars.DEPLOY_LIVE_DIR }}
+          site-url: ${{ vars.SITE_URL }}
+          cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}

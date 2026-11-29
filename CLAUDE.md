@@ -4,11 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-"Together in Council" is a LAMP-stack (Linux/Apache/MySQL/PHP) governance board meeting management system: meeting types, board members, meetings, agendas, minutes, resolutions, procedural proposals, and document links. No frontend framework, no build step, no test suite, no Composer/npm dependency manifest — plain PHP pages with vanilla JS calling a JSON API, server-rendered with `<?php ... ?>` inline in HTML.
+"Together in Council" is a LAMP-stack (Linux/Apache/MySQL/PHP) governance board meeting management system: meeting types, board members, meetings, agendas, minutes, resolutions, procedural proposals, and document links. No frontend framework, no build step, no Composer/npm dependency manifest for the app itself — plain PHP pages with vanilla JS calling a JSON API, server-rendered with `<?php ... ?>` inline in HTML.
 
-## Running locally
+## Dev environment, tests, deployment (see DEPLOYMENT.md)
 
-There is no dev server, build, lint, or test command in this repo — it runs directly under Apache + PHP-FPM/mod_php.
+- `docker compose up -d` → app on http://localhost:8080 with MySQL; the checkout is mounted live.
+- `scripts/test.sh` runs lint + PHPUnit unit + integration tests (`tests/`, its own `tests/composer.json`; never deployed). `docker compose exec app scripts/test.sh` inside Docker. `scripts/test.sh unit` needs no DB.
+- Integration tests wipe the DB named by `BOARD_TEST_DB_NAME` (default `governance_board_test`), rebuild it from `schema.sql`, seed a user + API key per role (`TestServer`), and drive the app over HTTP via `php -S`. New endpoints/pages are picked up by `SmokeTest` automatically; add a role/permission test for any new mutating action.
+- `.github/workflows/pipeline.yml`: tests on every PR/push; push to `main` → staging → (approval) → production, via SSH + `DEPLOY_STRICT=1 scripts/deploy.sh`, which refuses to sync while a migration/config change is pending.
+- `config/database.php` / `config/config.php` read `BOARD_DB_*`, `BOARD_BASE_URL`, `BOARD_PASSWORD_BREACH_CHECK` env vars, falling back to the old defaults (live copies are never synced, so this doesn't affect prod).
+- Pages must not depend on `output_buffering`: do all request handling (redirects, `header()`, session changes) in a PHP block at the top, before any HTML. The test server runs with `output_buffering=0` to catch this.
+
+## Running under Apache by hand
 
 1. Point Apache's document root (or a vhost) at the repo root; `.htaccess` handles rewrites (`AllowOverride All`, `mod_rewrite` required).
 2. Create `config/database.php` (or copy the `.local` pattern) with `DB_HOST`/`DB_NAME`/`DB_USER`/`DB_PASS`; `getDBConnection()` there returns a PDO connection (exceptions on, `FETCH_ASSOC` default, emulated prepares off).
@@ -18,7 +25,7 @@ There is no dev server, build, lint, or test command in this repo — it runs di
 
 **Deploying**: `scripts/deploy.sh <live dir> [--apply|--done]` rsyncs the checkout into the live docroot but never touches `config/config.php`, `config/database.php`, `vendor/`/Composer files, or the database. It runs `php -l` on the live config files (exits 1 on a syntax error) and warns when the repo's config files gained `define()`s the live copies lack, or changed / new migrations appeared since the last `--done` (recorded in `.git/`). So when a change needs a new config constant, give it a safe default when undefined (`defined('X') ? X : ...`) and mention it in the PR — it will not reach the live site until someone copies it by hand.
 
-Quick syntax check for a single file: `php -l path/to/file.php`. There is no automated test runner — verify changes by exercising the page/API in a browser or with `curl`.
+Quick syntax check for a single file: `php -l path/to/file.php`. Run `scripts/test.sh` before pushing; also exercise UI changes in a browser (the tests don't run the client-side JS).
 
 ## Architecture
 
