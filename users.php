@@ -79,7 +79,7 @@ outputHeader('User Management', 'users.php');
         </div>
     </div>
 
-    <script src="assets/js/app.js"></script>
+    <script src="<?php echo assetUrl('assets/js/app.js'); ?>"></script>
     <script>
         // Auth permissions from server
         const authData = <?php echo getAuthJsVars(); ?>;

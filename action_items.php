@@ -56,8 +56,8 @@ outputHeader('Action Items', 'action_items.php');
         </main>
     </div>
 
-    <script src="assets/js/app.js"></script>
-    <script src="assets/js/action_items.js"></script>
+    <script src="<?php echo assetUrl('assets/js/app.js'); ?>"></script>
+    <script src="<?php echo assetUrl('assets/js/action_items.js'); ?>"></script>
     <script>
         const authData = <?php echo getAuthJsVars(); ?>;
         let loadSeq = 0;

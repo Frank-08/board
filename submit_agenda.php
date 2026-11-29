@@ -142,7 +142,7 @@ outputHeader('Submit Agenda Item', 'submit_agenda.php');
         .submissions-table .proposal { white-space: pre-wrap; margin-top: 4px; }
     </style>
 
-    <script src="assets/js/app.js"></script>
+    <script src="<?php echo assetUrl('assets/js/app.js'); ?>"></script>
     <script>
         // Auth permissions from server
         const authData = <?php echo getAuthJsVars(); ?>;

@@ -36,7 +36,7 @@ function outputHeader($pageTitle = 'Together in Council', $activePage = '') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars(envTitlePrefix()); ?><?php echo htmlspecialchars($pageTitle); ?> - Together in Council</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="<?php echo assetUrl('assets/css/style.css'); ?>">
     <style>
         .user-info {
             display: flex;
@@ -118,7 +118,7 @@ function outputHeader($pageTitle = 'Together in Council', $activePage = '') {
 function outputFooter() {
 ?>
     </div>
-    <script src="assets/js/app.js"></script>
+    <script src="<?php echo assetUrl('assets/js/app.js'); ?>"></script>
 <?php
 }
 

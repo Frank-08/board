@@ -14,6 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `.github/workflows/pipeline.yml`: tests on every PR/push; push to `main` → staging → (approval) → production, via SSH + `DEPLOY_STRICT=1 scripts/deploy.sh`, which refuses to sync while a migration/config change is pending.
 - `config/database.php` / `config/config.php` read `BOARD_DB_*`, `BOARD_BASE_URL`, `BOARD_PASSWORD_BREACH_CHECK` env vars, falling back to the old defaults (live copies are never synced, so this doesn't affect prod).
 - Environment look: `appEnvironment()` (config/auth.php) reads `APP_ENV` (define in that site's config.php) or `BOARD_APP_ENV`; production is the default. Every page's `<body>` gets `envBodyClass()` + `envBanner()` and `<title>` gets `envTitlePrefix()`. Colours are CSS variables (`--accent`, `--accent-2`, `--accent-dark`) in `style.css`, with a palette per `body.env-*`: use the variables, never the hex values, for brand colours (emails and `pdf.css` exports keep fixed colours).
+- Link stylesheets/scripts under `assets/` with `assetUrl('assets/...')` (adds `?v=<mtime>`), never a bare `href="assets/..."`: Cloudflare caches them, and without the version a deploy keeps serving the old copy. A unit test enforces this.
 - Pages must not depend on `output_buffering`: do all request handling (redirects, `header()`, session changes) in a PHP block at the top, before any HTML. The test server runs with `output_buffering=0` to catch this.
 
 ## Running under Apache by hand
