@@ -57,7 +57,7 @@ $csrfToken = generateCsrfToken();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Together in Council</title>
+    <title><?php echo htmlspecialchars(envTitlePrefix()); ?>Login - Together in Council</title>
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
         .login-container {
@@ -65,7 +65,7 @@ $csrfToken = generateCsrfToken();
             display: flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
             padding: 20px;
         }
         
@@ -118,7 +118,7 @@ $csrfToken = generateCsrfToken();
         .login-form input[type="text"]:focus,
         .login-form input[type="password"]:focus {
             outline: none;
-            border-color: #667eea;
+            border-color: var(--accent);
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
         
@@ -163,7 +163,7 @@ $csrfToken = generateCsrfToken();
         }
         
         .forgot-password-link a {
-            color: #667eea;
+            color: var(--accent);
             text-decoration: none;
             font-size: 14px;
         }
@@ -173,7 +173,7 @@ $csrfToken = generateCsrfToken();
         }
     </style>
 </head>
-<body>
+<body class="<?php echo envBodyClass(); ?>"><?php echo envBanner(); ?>
     <div class="login-container">
         <div class="login-box">
             <div class="login-header">

@@ -25,6 +25,8 @@ export BOARD_DB_NAME="${BOARD_TEST_DB_NAME:-governance_board_test}"
 export BOARD_DB_USER="${BOARD_TEST_DB_USER:-board_test}"
 export BOARD_DB_PASS="${BOARD_TEST_DB_PASS-board_test}"
 export BOARD_PASSWORD_BREACH_CHECK=0
+# The suite expects the production look by default (the dev container sets development)
+unset BOARD_APP_ENV
 
 echo "== PHP syntax check"
 failed=0

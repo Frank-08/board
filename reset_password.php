@@ -111,7 +111,7 @@ if (!$validToken && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($error))) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reset Password - Together in Council</title>
+    <title><?php echo htmlspecialchars(envTitlePrefix()); ?>Reset Password - Together in Council</title>
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
         .login-container {
@@ -119,7 +119,7 @@ if (!$validToken && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($error))) {
             display: flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
             padding: 20px;
         }
         
@@ -171,7 +171,7 @@ if (!$validToken && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($error))) {
         
         .login-form input[type="password"]:focus {
             outline: none;
-            border-color: #667eea;
+            border-color: var(--accent);
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
         
@@ -305,7 +305,7 @@ if (!$validToken && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($error))) {
         }
     </script>
 </head>
-<body>
+<body class="<?php echo envBodyClass(); ?>"><?php echo envBanner(); ?>
     <div class="login-container">
         <div class="login-box">
             <div class="login-header">
@@ -362,11 +362,11 @@ if (!$validToken && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($error))) {
                 </form>
                 
                 <div style="text-align: center; margin-top: 15px;">
-                    <a href="login.php" style="color: #667eea; text-decoration: none; font-size: 14px;">Back to Login</a>
+                    <a href="login.php" style="color: var(--accent); text-decoration: none; font-size: 14px;">Back to Login</a>
                 </div>
             <?php else: ?>
                 <div style="text-align: center; margin-top: 20px;">
-                    <a href="forgot_password.php" style="color: #667eea; text-decoration: none; font-size: 14px;">Request New Password Reset</a>
+                    <a href="forgot_password.php" style="color: var(--accent); text-decoration: none; font-size: 14px;">Request New Password Reset</a>
                 </div>
             <?php endif; ?>
             

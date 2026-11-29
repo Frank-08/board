@@ -35,7 +35,7 @@ function outputHeader($pageTitle = 'Together in Council', $activePage = '') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo htmlspecialchars($pageTitle); ?> - Together in Council</title>
+    <title><?php echo htmlspecialchars(envTitlePrefix()); ?><?php echo htmlspecialchars($pageTitle); ?> - Together in Council</title>
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
         .user-info {
@@ -77,7 +77,7 @@ function outputHeader($pageTitle = 'Together in Council', $activePage = '') {
         }
     </style>
 </head>
-<body>
+<body class="<?php echo envBodyClass(); ?>"><?php echo envBanner(); ?>
     <div class="container">
         <header>
             <h1>Together in Council</h1>

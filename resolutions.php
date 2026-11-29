@@ -12,7 +12,7 @@ outputHeader('Resolutions', 'resolutions.php');
         .register-bulk { display: none; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 15px; margin-bottom: 15px; background: #eef0fd; border-radius: 6px; }
         .register-bulk.visible { display: flex; }
         .register-bulk input { padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; min-width: 220px; }
-        .register-group h3 { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid #667eea; padding-bottom: 6px; margin: 25px 0 12px; }
+        .register-group h3 { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid var(--accent); padding-bottom: 6px; margin: 25px 0 12px; }
         .register-group h3 .count { font-size: 13px; font-weight: normal; color: #666; }
         .register-group h3 input[type=checkbox] { margin: 0; }
         .claude-review { background: #fdf3ee; border: 1px solid #f0c9b6; border-radius: 6px; padding: 15px; margin-bottom: 20px; }
@@ -28,10 +28,10 @@ outputHeader('Resolutions', 'resolutions.php');
         .register-item > input[type=checkbox] { margin-top: 4px; flex-shrink: 0; }
         .register-item .body { flex: 1; min-width: 0; }
         .register-item .context { font-size: 13px; color: #666; margin: 2px 0 6px; }
-        .register-item .context a { color: #667eea; }
+        .register-item .context a { color: var(--accent); }
         .category-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #eef0fd; color: #444; font-size: 12px; }
         .category-tag.none { background: #f1f1f1; color: #888; font-style: italic; }
-        .category-edit { margin-left: 6px; font-size: 12px; background: none; border: none; color: #667eea; cursor: pointer; text-decoration: underline; padding: 0; }
+        .category-edit { margin-left: 6px; font-size: 12px; background: none; border: none; color: var(--accent); cursor: pointer; text-decoration: underline; padding: 0; }
     </style>
 
         <main>

@@ -125,7 +125,7 @@ if (isset($_SESSION['2fa_setup_secret']) && !$isEnabled) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Two-Factor Authentication Setup - Together in Council</title>
+    <title><?php echo htmlspecialchars(envTitlePrefix()); ?>Two-Factor Authentication Setup - Together in Council</title>
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
         .container {
@@ -285,7 +285,7 @@ if (isset($_SESSION['2fa_setup_secret']) && !$isEnabled) {
         
         .form-group input[type="text"]:focus {
             outline: none;
-            border-color: #667eea;
+            border-color: var(--accent);
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
         
@@ -300,12 +300,12 @@ if (isset($_SESSION['2fa_setup_secret']) && !$isEnabled) {
         }
         
         .btn-primary {
-            background-color: #667eea;
+            background-color: var(--accent);
             color: white;
         }
         
         .btn-primary:hover {
-            background-color: #5568d3;
+            background-color: var(--accent-dark);
         }
         
         .btn-danger {
@@ -348,7 +348,7 @@ if (isset($_SESSION['2fa_setup_secret']) && !$isEnabled) {
             height: 24px;
             line-height: 24px;
             text-align: center;
-            background-color: #667eea;
+            background-color: var(--accent);
             color: white;
             border-radius: 50%;
             font-weight: bold;
@@ -356,7 +356,7 @@ if (isset($_SESSION['2fa_setup_secret']) && !$isEnabled) {
         }
     </style>
 </head>
-<body>
+<body class="<?php echo envBodyClass(); ?>"><?php echo envBanner(); ?>
     <?php outputHeader('Two-Factor Authentication', 'setup_2fa.php'); ?>
     
     <main>
@@ -465,7 +465,7 @@ if (isset($_SESSION['2fa_setup_secret']) && !$isEnabled) {
                         <?php endif; ?>
                         <p style="margin-top: 15px; font-size: 14px; color: #666;">
                             Or scan using this URL: <br>
-                            <a href="<?php echo htmlspecialchars($qrUrl); ?>" target="_blank" style="word-break: break-all; color: #667eea;"><?php echo htmlspecialchars($qrUrl); ?></a>
+                            <a href="<?php echo htmlspecialchars($qrUrl); ?>" target="_blank" style="word-break: break-all; color: var(--accent);"><?php echo htmlspecialchars($qrUrl); ?></a>
                         </p>
                         <p style="margin-top: 10px; font-size: 14px; color: #666;">
                             Or enter this code manually: <strong style="font-family: monospace; font-size: 16px;"><?php echo htmlspecialchars($secret); ?></strong>
